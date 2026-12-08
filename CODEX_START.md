@@ -1,0 +1,3 @@
+# First Codex prompt
+
+Read AGENTS.md, README.md, TASKS.md and all files under docs/. Inspect the current repository without overwriting existing work. Summarize the compiler-first architecture, historical failure modes, and unresolved decisions. Work only on P1-01 in TASKS.md. Verify dependency coordinates and installed tooling rather than guessing. Create the smallest buildable Java 21 Gradle CLI foundation and a parser smoke test if feasible. Run tests and report actual results. Do not implement the LLM service, frontend, database, enterprise adapters or entire migration engine. If blocked, explain exactly why and stop rather than inventing a workaround. Update TASKS.md and document any new architectural decisions. Keep changes reviewable.
