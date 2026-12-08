@@ -3,11 +3,15 @@ package org.decobol.parser;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.util.List;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.IdentityHashMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import io.proleap.cobol.asg.runner.impl.CobolParserRunnerImpl;
 import io.proleap.cobol.preprocessor.CobolPreprocessor.CobolSourceFormatEnum;
+import io.proleap.cobol.asg.metamodel.data.datadescription.*;
 
 public final class ProLeapParserAdapter implements CobolSourceParser {
     private static final Pattern SYNTAX = Pattern.compile("^syntax error in line (\\d+):(\\d+) (.*)$", Pattern.DOTALL);
@@ -22,7 +26,46 @@ public final class ProLeapParserAdapter implements CobolSourceParser {
             var program = new CobolParserRunnerImpl().analyzeFile(path.toFile(), format);
             var names = program.getCompilationUnits().stream().map(unit -> unit.getName()).sorted().toList();
             if (names.isEmpty()) return failure(request, "NO_COMPILATION_UNIT", "No compilation unit was parsed", null);
-            return new ParseResult(ParseResult.Status.PARSED, request.format(), names, List.of());
+            var symbols = new ArrayList<WorkingStorageSymbol>();
+            var diagnostics = new ArrayList<Diagnostic>();
+            for (var unit : program.getCompilationUnits()) {
+                var data = unit.getProgramUnit().getDataDivision();
+                if (data == null || data.getWorkingStorageSection() == null) continue;
+                var entries = new ArrayList<>(data.getWorkingStorageSection().getDataDescriptionEntries());
+                entries.sort(Comparator.comparingInt(e -> e.getCtx().getStart().getTokenIndex()));
+                var identities = new IdentityHashMap<DataDescriptionEntry, String>();
+                for (var entry : entries) {
+                    var parent = entry.getParentDataDescriptionEntryGroup();
+                    var parentId = parent == null ? unit.getName() : identities.get(parent);
+                    if (parentId == null) parentId = unit.getName() + "/UNRESOLVED_PARENT";
+                    String name = entry.getName() == null && entry instanceof DataDescriptionEntryGroup filler &&
+                            Boolean.TRUE.equals(filler.getFiller()) ? "FILLER" : entry.getName();
+                    String identity = parentId + "/" + name + "#" + symbols.size();
+                    identities.put(entry, identity);
+                    var group = entry instanceof DataDescriptionEntryGroup g ? g : null;
+                    var condition = entry instanceof DataDescriptionEntryCondition c ? c : null;
+                    String pic = group == null || group.getPictureClause() == null ? null : group.getPictureClause().getCtx().getText();
+                    String value = group != null && group.getValueClause() != null ? group.getValueClause().getCtx().getText()
+                            : condition != null && condition.getValueClause() != null ? condition.getValueClause().getCtx().getText() : null;
+                    String usage = group == null || group.getUsageClause() == null ? null : group.getUsageClause().getCtx().getText();
+                    var kind = condition != null ? WorkingStorageSymbol.Kind.CONDITION : group == null ? WorkingStorageSymbol.Kind.OTHER
+                            : pic == null ? WorkingStorageSymbol.Kind.GROUP : WorkingStorageSymbol.Kind.ELEMENTARY;
+                    var span = span(path, entry);
+                    var picture = picture(pic);
+                    if (group != null && group.getRedefinesClause() != null) issue(diagnostics, "REDEFINES_UNSUPPORTED", span);
+                    if (group != null && !group.getOccursClauses().isEmpty()) issue(diagnostics, "OCCURS_UNSUPPORTED", span);
+                    if (usage != null && !usage.toUpperCase().matches("USAGE(IS)?DISPLAY"))
+                        issue(diagnostics, "USAGE_UNSUPPORTED", span);
+                    if (pic != null && picture == null) issue(diagnostics, "PICTURE_UNSUPPORTED", span);
+                    if (kind == WorkingStorageSymbol.Kind.OTHER || entry.getLevelNumber() == null ||
+                            (entry.getLevelNumber() != 77 && entry.getLevelNumber() != 88 &&
+                             (entry.getLevelNumber() < 1 || entry.getLevelNumber() > 49))) issue(diagnostics, "LEVEL_UNSUPPORTED", span);
+                    symbols.add(new WorkingStorageSymbol(name, entry.getLevelNumber() == null ? -1 : entry.getLevelNumber(),
+                            symbols.size(), identity, parentId, kind, pic, picture, value, usage, span));
+                }
+            }
+            return new ParseResult(diagnostics.isEmpty() ? ParseResult.Status.PARSED : ParseResult.Status.INCOMPLETE,
+                    request.format(), names, diagnostics, symbols);
         } catch (IOException e) {
             return failure(request, "SOURCE_IO", e.getMessage(), null);
         } catch (RuntimeException e) {
@@ -41,6 +84,46 @@ public final class ProLeapParserAdapter implements CobolSourceParser {
 
     private static ParseResult failure(ParseRequest request, String code, String message, SourceSpan span) {
         return new ParseResult(ParseResult.Status.INCOMPLETE, request.format(), List.of(),
-                List.of(new Diagnostic(Diagnostic.Severity.ERROR, code, message, span)));
+                List.of(new Diagnostic(Diagnostic.Severity.ERROR, code, message, span)), List.of());
+    }
+
+    private static void issue(List<Diagnostic> diagnostics, String code, SourceSpan span) {
+        diagnostics.add(new Diagnostic(Diagnostic.Severity.ERROR, code, code.replace('_', ' '), span));
+    }
+
+    private static SourceSpan span(java.nio.file.Path path, DataDescriptionEntry entry) {
+        var token = entry.getCtx().getStart();
+        if (token == null || token.getLine() < 1 || token.getCharPositionInLine() < 0) return null;
+        return new SourceSpan(path, new SourcePosition(token.getLine(), token.getCharPositionInLine() + 1), null, false);
+    }
+
+    private static WorkingStorageSymbol.Picture picture(String raw) {
+        if (raw == null) return null;
+        String text = raw.toUpperCase().replaceFirst("^PIC(TURE)?(IS)?", "");
+        boolean signed = text.startsWith("S");
+        if (signed) text = text.substring(1);
+        int[] counts = new int[2];
+        int side = 0;
+        char category = 0;
+        for (int i = 0; i < text.length();) {
+            char c = text.charAt(i++);
+            if (c == 'V' && category == '9' && side == 0) { side = 1; continue; }
+            if (c != 'X' && c != '9') return null;
+            if (category == 0) category = c;
+            if (c != category || (c == 'X' && (signed || side != 0))) return null;
+            int count = 1;
+            if (i < text.length() && text.charAt(i) == '(') {
+                int end = text.indexOf(')', i);
+                if (end < 0) return null;
+                try { count = Integer.parseInt(text.substring(i + 1, end)); } catch (NumberFormatException e) { return null; }
+                i = end + 1;
+            }
+            if (count < 1 || count > 10000) return null;
+            counts[side] += count;
+        }
+        if (category == 0) return null;
+        return new WorkingStorageSymbol.Picture(category == 'X' ? WorkingStorageSymbol.Picture.Category.ALPHANUMERIC
+                : WorkingStorageSymbol.Picture.Category.NUMERIC, counts[0] + counts[1],
+                category == '9' ? counts[0] + counts[1] : 0, counts[1], signed);
     }
 }

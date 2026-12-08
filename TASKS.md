@@ -13,8 +13,13 @@
 - [x] Return explicit incomplete status for syntax, missing file and empty file; mark preprocessed coordinates as unverified against original source.
 - [x] Run `./gradlew test --no-daemon --offline` (all tests passed). ProLeap stops at the first syntax error, so multiple syntax diagnostics are unavailable.
 
+## Completed: P1-03
+- [x] Extract ordered working-storage declarations from the same ProLeap analysis pass into immutable Decobol symbols.
+- [x] Preserve name, level, parent and qualified identity, raw PIC/VALUE/USAGE text, and unverified preprocessed source position.
+- [x] Recognize simple `X`, `X(n)`, `9`, `9(n)`, optional `S`, and implied `V` pictures; diagnose edited pictures, REDEFINES, OCCURS and non-DISPLAY usage as incomplete.
+- [x] Run `./gradlew test --no-daemon --offline` (12 tests passed). No runtime layout or original-source mapping verified.
+
 ## Next tasks (not current scope)
-- [ ] P1-03: extract working-storage symbol metadata, PIC and VALUE.
 - [ ] P1-04: analyze CLI with deterministic JSON report and unsupported-node diagnostics.
 - [ ] P2-01: design typed IR with source provenance and tests.
 - [ ] P2-02: implement DISPLAY and minimal data initialization; Java AST generation.
