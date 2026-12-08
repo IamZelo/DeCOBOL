@@ -3,7 +3,11 @@
 ## Pipeline
 Source inventory → preprocessing → COBOL parse tree/semantic graph → symbol and layout analysis → typed IR → deterministic lowering → Java AST → Java source → compile → differential verification → report.
 
+P1-05 adds a Decobol-owned normalized syntax tree between the ProLeap concrete parse tree and typed IR. It preserves ordered program, division, declaration, sentence and selected statement nodes with deterministic identities and preprocessed-source provenance. It references the shared working-storage symbol inventory rather than copying it into each node. `AstResult.findNode` supports node lookup; subtrees are immutable. The AST describes extracted syntax, not control flow, data flow or translation semantics.
+
 Preprocessing handles source format, COPY/REPLACE, include resolution and source maps. Parser adapter isolates ProLeap/ANTLR APIs. Semantic analysis resolves qualified names, scopes, PIC/USAGE, VALUE, group hierarchy, condition names, paragraph/section ranges and external dependencies. Preserve unsupported nodes rather than dropping them.
+
+P1-06 will inventory project programs and copybooks. Later control flow and data flow passes must be built before translations that depend on their facts are considered supported. Future LLM context construction should select bounded AST subtrees, referenced symbols, dependency facts and diagnostics from verified analysis; it must not treat unverified AST syntax as semantic proof.
 
 IR should represent typed expressions, operations, storage references, control flow, external calls and source spans. Distinguish syntax AST from semantic IR. Build CFG and call/dependency graphs when needed. Preserve PERFORM ranges and fall-through; do not blindly map every paragraph to an independent method. Use explicit control flow or a state machine when structured lowering is not safe.
 

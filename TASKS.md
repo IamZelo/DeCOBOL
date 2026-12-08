@@ -25,10 +25,18 @@
 - [x] Diagnose unresolved parents and selected unsupported procedure AST nodes (CALL, READ, GO TO, EXEC SQL, EXEC CICS); other procedure semantics remain unverified.
 - [x] Run full Gradle tests and installed application script on parsed and incomplete fixtures; record actual results in completion report.
 
+## Completed: P1-05
+- [x] Extract immutable, Decobol-owned normalized AST nodes from the same ProLeap parse/ASG pass as symbol inventory.
+- [x] Add deterministic AST JSON CLI, source provenance, node IDs, selected statement/operand structure and explicit opaque/unresolved diagnostics.
+- [x] Verify structure, qualified and ambiguous references, nested IF, PERFORM variants, unsupported statement, invalid syntax, CLI and deterministic export with tests.
+
 ## Next tasks (not current scope)
-- [ ] P2-01: design typed IR with source provenance and tests.
+- [ ] P1-06: project-level program and copybook dependency analysis.
+- [ ] P2-01: typed intermediate representation with source provenance and tests.
 - [ ] P2-02: implement DISPLAY and minimal data initialization; Java AST generation.
 - [ ] P3-01: differential test harness for first supported fixture.
 - [ ] P2-03: add MOVE, arithmetic and IF incrementally with verification.
+- [ ] Add control flow and data flow analysis before claiming translations that require them.
+- [ ] Build dependency-aware bounded context for optional local LLMs after verified project dependencies and semantic analysis exist.
 
 Each task requires tests, actual command results, limitations and an updated backlog. Never mark a task complete merely because code was generated.

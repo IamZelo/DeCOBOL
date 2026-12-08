@@ -15,23 +15,33 @@ import io.proleap.cobol.asg.metamodel.data.datadescription.*;
 import io.proleap.cobol.Cobol85Parser;
 import org.antlr.v4.runtime.ParserRuleContext;
 
-public final class ProLeapParserAdapter implements CobolSourceParser {
+public final class ProLeapParserAdapter implements CobolAstParser {
     private static final Pattern SYNTAX = Pattern.compile("^syntax error in line (\\d+):(\\d+) (.*)$", Pattern.DOTALL);
 
     @Override
     public ParseResult parse(ParseRequest request) {
+        return parseInternal(request, false).analysis();
+    }
+
+    @Override
+    public AstResult parseAst(ParseRequest request) {
+        return parseInternal(request, true);
+    }
+
+    private AstResult parseInternal(ParseRequest request, boolean ast) {
         var path = request.source();
-        if (!Files.isRegularFile(path)) return failure(request, "SOURCE_NOT_FOUND", "Source file is missing or not a regular file", null);
+        if (!Files.isRegularFile(path)) return new AstResult(failure(request, "SOURCE_NOT_FOUND", "Source file is missing or not a regular file", null), List.of());
         try {
-            if (Files.size(path) == 0) return failure(request, "EMPTY_SOURCE", "Source file is empty", null);
+            if (Files.size(path) == 0) return new AstResult(failure(request, "EMPTY_SOURCE", "Source file is empty", null), List.of());
             var format = CobolSourceFormatEnum.valueOf(request.format().name());
             var program = new CobolParserRunnerImpl().analyzeFile(path.toFile(), format);
             var units = new ArrayList<>(program.getCompilationUnits());
             units.sort(Comparator.comparingInt(u -> u.getCtx().getStart().getTokenIndex()));
             var names = units.stream().map(unit -> unit.getName()).toList();
-            if (names.isEmpty()) return failure(request, "NO_COMPILATION_UNIT", "No compilation unit was parsed", null);
+            if (names.isEmpty()) return new AstResult(failure(request, "NO_COMPILATION_UNIT", "No compilation unit was parsed", null), List.of());
             var symbols = new ArrayList<WorkingStorageSymbol>();
             var diagnostics = new ArrayList<Diagnostic>();
+            var symbolsByToken = new java.util.HashMap<Integer, WorkingStorageSymbol>();
             for (var unit : units) {
                 inspectProcedure(path, unit.getCtx(), diagnostics);
                 var data = unit.getProgramUnit().getDataDivision();
@@ -68,14 +78,17 @@ public final class ProLeapParserAdapter implements CobolSourceParser {
                     if (kind == WorkingStorageSymbol.Kind.OTHER || entry.getLevelNumber() == null ||
                             (entry.getLevelNumber() != 77 && entry.getLevelNumber() != 88 &&
                              (entry.getLevelNumber() < 1 || entry.getLevelNumber() > 49))) issue(diagnostics, "LEVEL_UNSUPPORTED", span);
-                    symbols.add(new WorkingStorageSymbol(name, entry.getLevelNumber() == null ? -1 : entry.getLevelNumber(),
-                            symbols.size(), identity, parentId, kind, pic, picture, value, usage, span));
+                    var symbol = new WorkingStorageSymbol(name, entry.getLevelNumber() == null ? -1 : entry.getLevelNumber(),
+                            symbols.size(), identity, parentId, kind, pic, picture, value, usage, span);
+                    symbols.add(symbol);
+                    symbolsByToken.put(entry.getCtx().getStart().getTokenIndex(), symbol);
                 }
             }
-            return new ParseResult(diagnostics.isEmpty() ? ParseResult.Status.PARSED : ParseResult.Status.INCOMPLETE,
-                    request.format(), names, diagnostics, symbols);
+            var roots = ast ? new ProLeapAstExtractor(path, symbols, symbolsByToken, diagnostics).extract(units.stream().map(u -> u.getCtx()).toList()) : List.<AstNode>of();
+            return new AstResult(new ParseResult(diagnostics.isEmpty() ? ParseResult.Status.PARSED : ParseResult.Status.INCOMPLETE,
+                    request.format(), names, diagnostics, symbols), roots);
         } catch (IOException e) {
-            return failure(request, "SOURCE_IO", e.getMessage(), null);
+            return new AstResult(failure(request, "SOURCE_IO", e.getMessage(), null), List.of());
         } catch (RuntimeException e) {
             var message = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
             Matcher match = SYNTAX.matcher(message);
@@ -86,7 +99,7 @@ public final class ProLeapParserAdapter implements CobolSourceParser {
                         Integer.parseInt(match.group(2)) + 1), null, false);
                 message = match.group(3);
             }
-            return failure(request, match.matches() ? "SYNTAX_ERROR" : "PARSER_ERROR", message, span);
+            return new AstResult(failure(request, match.matches() ? "SYNTAX_ERROR" : "PARSER_ERROR", message, span), List.of());
         }
     }
 

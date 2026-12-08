@@ -14,7 +14,7 @@ public final class Decobol {
 
     public static int run(String[] args, PrintStream out, PrintStream err, CobolSourceParser parser) {
         if (args.length == 1 && args[0].equals("--help")) { help(out); return 0; }
-        if (args.length < 2 || !args[0].equals("analyze")) { help(err); return 2; }
+        if (args.length < 2 || !(args[0].equals("analyze") || args[0].equals("ast"))) { help(err); return 2; }
         Path source;
         try { source = Path.of(args[1]); }
         catch (java.nio.file.InvalidPathException e) { err.println("Invalid input path: " + e.getInput()); return 2; }
@@ -31,8 +31,17 @@ public final class Decobol {
             else { err.println("Invalid argument: " + args[i]); help(err); return 2; }
         }
         try {
-            var result = parser.parse(new ParseRequest(source, format));
-            String json = AnalysisReport.write(source, result);
+            ParseResult result;
+            String json;
+            if (args[0].equals("ast")) {
+                if (!(parser instanceof CobolAstParser adapter)) { err.println("AST extraction unavailable"); return 3; }
+                var ast = adapter.parseAst(new ParseRequest(source, format));
+                result = ast.analysis();
+                json = AstReport.write(source, ast);
+            } else {
+                result = parser.parse(new ParseRequest(source, format));
+                json = AnalysisReport.write(source, result);
+            }
             if (output == null) out.println(json);
             else Files.writeString(output, json + System.lineSeparator());
             return result.status() == ParseResult.Status.PARSED ? 0 : 1;
@@ -44,6 +53,7 @@ public final class Decobol {
 
     private static void help(PrintStream out) {
         out.println("Usage: decobol analyze <input.cbl> [--format FIXED|VARIABLE|TANDEM] [--output report.json]");
+        out.println("       decobol ast <input.cbl> [--format FIXED|VARIABLE|TANDEM] [--output ast.json]");
         out.println("       decobol --help");
         out.println("Exit codes: 0 parsed, 1 incomplete, 2 invalid arguments, 3 internal or output failure.");
     }

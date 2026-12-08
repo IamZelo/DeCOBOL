@@ -7,7 +7,7 @@ import org.decobol.parser.*;
 import java.nio.file.Path;
 
 public final class AnalysisReport {
-    private static final ObjectMapper JSON = new ObjectMapper();
+    static final ObjectMapper JSON = new ObjectMapper();
     private AnalysisReport() {}
 
     public static String write(Path source, ParseResult result) throws JsonProcessingException {
@@ -44,7 +44,7 @@ public final class AnalysisReport {
         return JSON.writeValueAsString(report);
     }
 
-    private static void putSpan(ObjectNode target, SourceSpan span) {
+    static void putSpan(ObjectNode target, SourceSpan span) {
         if (span == null) { target.putNull("span"); return; }
         var node = target.putObject("span");
         node.put("source", span.source().normalize().toString());
