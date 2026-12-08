@@ -30,8 +30,14 @@
 - [x] Add deterministic AST JSON CLI, source provenance, node IDs, selected statement/operand structure and explicit opaque/unresolved diagnostics.
 - [x] Verify structure, qualified and ambiguous references, nested IF, PERFORM variants, unsupported statement, invalid syntax, CLI and deterministic export with tests.
 
+## Completed: P1-06
+- [x] Discover source and copybook files deterministically, including uppercase extensions and optional search roots; retain project-relative graph identities.
+- [x] Extract original COPY directives with ProLeap's preprocessor grammar before expansion; resolve nested references, report missing/ambiguous/REPLACING cases, and block expansion on reachable COPY cycles.
+- [x] Extract literal and dynamic CALL targets from the existing AST; resolve literal targets against actual PROGRAM-ID declarations without guessing dynamic or external targets.
+- [x] Add immutable dependency graph, reverse/transitive lookup, strongly connected components, cycles, dependency-first component groups, JSON CLI and fixtures.
+- [x] Run full Gradle tests and distribution, then execute valid, missing, ambiguous and cyclic CLI fixtures twice to verify stable JSON and exit codes.
+
 ## Next tasks (not current scope)
-- [ ] P1-06: project-level program and copybook dependency analysis.
 - [ ] P2-01: typed intermediate representation with source provenance and tests.
 - [ ] P2-02: implement DISPLAY and minimal data initialization; Java AST generation.
 - [ ] P3-01: differential test harness for first supported fixture.

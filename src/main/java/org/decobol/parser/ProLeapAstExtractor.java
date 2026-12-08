@@ -72,6 +72,17 @@ final class ProLeapAstExtractor {
             case PROGRAM_ID, SECTION, PARAGRAPH, NUMERIC_LITERAL, STRING_LITERAL, LITERAL, CALL, PERFORM -> Map.of("text", ctx.getText());
             default -> Map.<String, String>of();
         };
+        if (ctx instanceof Cobol85Parser.ProgramIdParagraphContext programId && programId.programName() != null)
+            attrs = Map.of("text", ctx.getText(), "name", programId.programName().getText());
+        if (ctx instanceof Cobol85Parser.CallStatementContext call) {
+            var callAttrs = new java.util.LinkedHashMap<String, String>();
+            callAttrs.put("text", ctx.getText());
+            if (call.literal() != null) { callAttrs.put("targetKind", "LITERAL"); callAttrs.put("targetExpression", call.literal().getText()); }
+            else if (call.identifier() != null) { callAttrs.put("targetKind", "DYNAMIC"); callAttrs.put("targetExpression", call.identifier().getText()); }
+            if (call.callUsingPhrase() != null) callAttrs.put("usingText", call.callUsingPhrase().getText());
+            if (call.callGivingPhrase() != null) callAttrs.put("givingText", call.callGivingPhrase().getText());
+            attrs = callAttrs;
+        }
         var support = kind == AstNode.Kind.CALL || kind == AstNode.Kind.PERFORM ||
                 (kind == AstNode.Kind.MOVE && ctx instanceof Cobol85Parser.MoveStatementContext m && m.moveToStatement() == null)
                 ? AstNode.Support.UNSUPPORTED_VARIANT : AstNode.Support.EXTRACTED;

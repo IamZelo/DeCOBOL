@@ -6,7 +6,7 @@ Local-first, verifiable COBOL-to-Java migration. The long-term benchmark is [AWS
 Generate Java that preserves legacy business behaviour, with traceability and explicit unsupported-feature diagnostics. A previous LLM-first attempt hallucinated and repeated mistakes; this design makes deterministic compiler components authoritative.
 
 ## Start here
-Read AGENTS.md, docs/ARCHITECTURE.md, docs/DECISIONS.md and TASKS.md. CODEX_START.md contains the initial Codex prompt. This is a documentation scaffold; no executable implementation or pinned dependencies are supplied yet.
+Read AGENTS.md, docs/ARCHITECTURE.md, docs/DECISIONS.md and TASKS.md. CODEX_START.md contains the initial Codex prompt. The Java 21/Gradle 8.14.3 CLI uses the MIT-licensed ProLeap parser v2.4.0.
 
 ## Phase 1 analysis CLI
 ```sh
@@ -15,6 +15,7 @@ Read AGENTS.md, docs/ARCHITECTURE.md, docs/DECISIONS.md and TASKS.md. CODEX_STAR
 build/install/decobol/bin/decobol analyze src/test/resources/simple-storage.cbl --format FIXED --output report.json
 build/install/decobol/bin/decobol --help
 build/install/decobol/bin/decobol ast src/test/resources/simple-storage.cbl --format FIXED --output ast.json
+build/install/decobol/bin/decobol dependencies src/test/resources/projects/valid --format FIXED --output dependencies.json
 ```
 
 Formats: `FIXED` (default), `VARIABLE`, `TANDEM`. `FREE` is not verified. Standard output contains one JSON report; parser logging is directed to standard error. Exit codes: `0` parsed within the limited analysis scope, `1` incomplete with diagnostics, `2` invalid arguments, `3` internal or report-writing failure. `PARSED` does not mean the source is ready to migrate or that procedure semantics are supported.
@@ -22,5 +23,7 @@ Formats: `FIXED` (default), `VARIABLE`, `TANDEM`. `FREE` is not verified. Standa
 The version 1 report includes source identity, format, status, compilation units, working-storage symbols and diagnostics. Null `rawValue` means no VALUE clause. Coordinates marked `PREPROCESSED_UNVERIFIED` are parser positions in preprocessed text, not verified original-file positions; end positions may be null. PIC, VALUE and USAGE strings come from ANTLR tokens and may omit original whitespace. Selected CALL, READ, GO TO, EXEC SQL and EXEC CICS nodes produce unsupported diagnostics; other procedure constructs are not inventoried yet.
 
 `decobol ast` exports a version 1 normalized syntax tree alongside the shared working-storage symbol inventory. Nodes have stable traversal IDs, ordered children, kinds, attributes, support and resolution status, optional symbol references and source provenance. The AST covers selected structure and statement forms; unsupported statements are opaque and unresolved references carry diagnostics. A successful AST export does not establish COBOL behavior or migration readiness.
+
+`decobol dependencies <project-dir>` exports a version 1 project graph. It recursively discovers `.cbl`, `.cob` and `.cpy` files (case insensitive), with repeatable `--source-ext`, `--copybook-ext` and `--copybook-dir` options. Extension options add to the defaults; copybook directories are relative to the project unless absolute. File and program identities are project relative. Edges point from the dependent to its dependency. COPY and static CALL targets resolve only when unique; dynamic CALL targets remain unknown. Missing, ambiguous and unsupported references have null targets. The report includes nodes, edges, unresolved/ambiguous edge IDs, cycles, strongly connected components, dependency-first groups and diagnostics. COPY provenance is based on normalized original text and remains unverified; no end coordinates are claimed. Existing AST diagnostics, including `CALL_UNSUPPORTED` for translation, make the project status incomplete even when a CALL target resolves. Exit codes follow the commands above.
 
 Start with small standalone COBOL programs. Establish differential tests before adding AI or attempting CardDemo. Local inference is preferred; no cloud service is required by design.

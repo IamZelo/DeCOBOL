@@ -12,6 +12,7 @@ import java.util.regex.Pattern;
 import io.proleap.cobol.asg.runner.impl.CobolParserRunnerImpl;
 import io.proleap.cobol.preprocessor.CobolPreprocessor.CobolSourceFormatEnum;
 import io.proleap.cobol.asg.metamodel.data.datadescription.*;
+import io.proleap.cobol.asg.params.impl.CobolParserParamsImpl;
 import io.proleap.cobol.Cobol85Parser;
 import org.antlr.v4.runtime.ParserRuleContext;
 
@@ -34,7 +35,9 @@ public final class ProLeapParserAdapter implements CobolAstParser {
         try {
             if (Files.size(path) == 0) return new AstResult(failure(request, "EMPTY_SOURCE", "Source file is empty", null), List.of());
             var format = CobolSourceFormatEnum.valueOf(request.format().name());
-            var program = new CobolParserRunnerImpl().analyzeFile(path.toFile(), format);
+            var runner = new CobolParserRunnerImpl();
+            var program = request.copybookDirectories().isEmpty() ? runner.analyzeFile(path.toFile(), format)
+                    : analyzeWithCopybooks(runner, request, format);
             var units = new ArrayList<>(program.getCompilationUnits());
             units.sort(Comparator.comparingInt(u -> u.getCtx().getStart().getTokenIndex()));
             var names = units.stream().map(unit -> unit.getName()).toList();
@@ -101,6 +104,16 @@ public final class ProLeapParserAdapter implements CobolAstParser {
             }
             return new AstResult(failure(request, match.matches() ? "SYNTAX_ERROR" : "PARSER_ERROR", message, span), List.of());
         }
+    }
+
+    private static io.proleap.cobol.asg.metamodel.Program analyzeWithCopybooks(CobolParserRunnerImpl runner,
+            ParseRequest request, CobolSourceFormatEnum format) throws IOException {
+        var params = new CobolParserParamsImpl();
+        var dirs = new ArrayList<java.io.File>();
+        dirs.add(request.source().toAbsolutePath().getParent().toFile());
+        request.copybookDirectories().forEach(dir -> dirs.add(dir.toFile()));
+        params.setCopyBookDirectories(dirs);
+        return runner.analyzeFile(request.source().toFile(), format, params);
     }
 
     private static ParseResult failure(ParseRequest request, String code, String message, SourceSpan span) {
