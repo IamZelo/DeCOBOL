@@ -12,6 +12,8 @@ import java.util.regex.Pattern;
 import io.proleap.cobol.asg.runner.impl.CobolParserRunnerImpl;
 import io.proleap.cobol.preprocessor.CobolPreprocessor.CobolSourceFormatEnum;
 import io.proleap.cobol.asg.metamodel.data.datadescription.*;
+import io.proleap.cobol.Cobol85Parser;
+import org.antlr.v4.runtime.ParserRuleContext;
 
 public final class ProLeapParserAdapter implements CobolSourceParser {
     private static final Pattern SYNTAX = Pattern.compile("^syntax error in line (\\d+):(\\d+) (.*)$", Pattern.DOTALL);
@@ -24,11 +26,14 @@ public final class ProLeapParserAdapter implements CobolSourceParser {
             if (Files.size(path) == 0) return failure(request, "EMPTY_SOURCE", "Source file is empty", null);
             var format = CobolSourceFormatEnum.valueOf(request.format().name());
             var program = new CobolParserRunnerImpl().analyzeFile(path.toFile(), format);
-            var names = program.getCompilationUnits().stream().map(unit -> unit.getName()).sorted().toList();
+            var units = new ArrayList<>(program.getCompilationUnits());
+            units.sort(Comparator.comparingInt(u -> u.getCtx().getStart().getTokenIndex()));
+            var names = units.stream().map(unit -> unit.getName()).toList();
             if (names.isEmpty()) return failure(request, "NO_COMPILATION_UNIT", "No compilation unit was parsed", null);
             var symbols = new ArrayList<WorkingStorageSymbol>();
             var diagnostics = new ArrayList<Diagnostic>();
-            for (var unit : program.getCompilationUnits()) {
+            for (var unit : units) {
+                inspectProcedure(path, unit.getCtx(), diagnostics);
                 var data = unit.getProgramUnit().getDataDivision();
                 if (data == null || data.getWorkingStorageSection() == null) continue;
                 var entries = new ArrayList<>(data.getWorkingStorageSection().getDataDescriptionEntries());
@@ -37,7 +42,10 @@ public final class ProLeapParserAdapter implements CobolSourceParser {
                 for (var entry : entries) {
                     var parent = entry.getParentDataDescriptionEntryGroup();
                     var parentId = parent == null ? unit.getName() : identities.get(parent);
-                    if (parentId == null) parentId = unit.getName() + "/UNRESOLVED_PARENT";
+                    if (parentId == null) {
+                        issue(diagnostics, "UNRESOLVED_PARENT", span(path, entry));
+                        parentId = unit.getName() + "/UNRESOLVED_PARENT";
+                    }
                     String name = entry.getName() == null && entry instanceof DataDescriptionEntryGroup filler &&
                             Boolean.TRUE.equals(filler.getFiller()) ? "FILLER" : entry.getName();
                     String identity = parentId + "/" + name + "#" + symbols.size();
@@ -91,10 +99,24 @@ public final class ProLeapParserAdapter implements CobolSourceParser {
         diagnostics.add(new Diagnostic(Diagnostic.Severity.ERROR, code, code.replace('_', ' '), span));
     }
 
-    private static SourceSpan span(java.nio.file.Path path, DataDescriptionEntry entry) {
-        var token = entry.getCtx().getStart();
+    private static void inspectProcedure(java.nio.file.Path path, ParserRuleContext ctx, List<Diagnostic> diagnostics) {
+        if (ctx instanceof Cobol85Parser.CallStatementContext) issue(diagnostics, "CALL_UNSUPPORTED", span(path, ctx));
+        else if (ctx instanceof Cobol85Parser.ReadStatementContext) issue(diagnostics, "READ_UNSUPPORTED", span(path, ctx));
+        else if (ctx instanceof Cobol85Parser.GoToStatementContext) issue(diagnostics, "GO_TO_UNSUPPORTED", span(path, ctx));
+        else if (ctx instanceof Cobol85Parser.ExecSqlStatementContext) issue(diagnostics, "EXEC_SQL_UNSUPPORTED", span(path, ctx));
+        else if (ctx instanceof Cobol85Parser.ExecCicsStatementContext) issue(diagnostics, "EXEC_CICS_UNSUPPORTED", span(path, ctx));
+        for (int i = 0; i < ctx.getChildCount(); i++)
+            if (ctx.getChild(i) instanceof ParserRuleContext child) inspectProcedure(path, child, diagnostics);
+    }
+
+    private static SourceSpan span(java.nio.file.Path path, ParserRuleContext ctx) {
+        var token = ctx.getStart();
         if (token == null || token.getLine() < 1 || token.getCharPositionInLine() < 0) return null;
         return new SourceSpan(path, new SourcePosition(token.getLine(), token.getCharPositionInLine() + 1), null, false);
+    }
+
+    private static SourceSpan span(java.nio.file.Path path, DataDescriptionEntry entry) {
+        return span(path, entry.getCtx());
     }
 
     private static WorkingStorageSymbol.Picture picture(String raw) {

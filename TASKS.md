@@ -19,8 +19,13 @@
 - [x] Recognize simple `X`, `X(n)`, `9`, `9(n)`, optional `S`, and implied `V` pictures; diagnose edited pictures, REDEFINES, OCCURS and non-DISPLAY usage as incomplete.
 - [x] Run `./gradlew test --no-daemon --offline` (12 tests passed). No runtime layout or original-source mapping verified.
 
+## Completed: P1-04
+- [x] Add `analyze` CLI with FIXED, VARIABLE and TANDEM, JSON to stdout or file, help and documented exit codes.
+- [x] Add version 1 deterministic JSON report, preserving all current symbol fields and explicit unverified source provenance.
+- [x] Diagnose unresolved parents and selected unsupported procedure AST nodes (CALL, READ, GO TO, EXEC SQL, EXEC CICS); other procedure semantics remain unverified.
+- [x] Run full Gradle tests and installed application script on parsed and incomplete fixtures; record actual results in completion report.
+
 ## Next tasks (not current scope)
-- [ ] P1-04: analyze CLI with deterministic JSON report and unsupported-node diagnostics.
 - [ ] P2-01: design typed IR with source provenance and tests.
 - [ ] P2-02: implement DISPLAY and minimal data initialization; Java AST generation.
 - [ ] P3-01: differential test harness for first supported fixture.

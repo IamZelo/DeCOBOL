@@ -1,0 +1,5 @@
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. UNSUP.
+       PROCEDURE DIVISION.
+           CALL 'OTHER'.
+           STOP RUN.
