@@ -22,8 +22,19 @@ java {
 
 application {
     mainClass = 'org.decobol.cli.Decobol'
+    applicationDefaultJvmArgs = ['-XX:-UsePerfData']
 }
 
 test {
     useJUnitPlatform()
+    useJUnitPlatform { excludeTags 'toolchain' }
+}
+
+tasks.register('toolchainIntegrationTest', Test) {
+    description = 'Required GnuCOBOL 3.2.0 and Java 21 integration tests; fails if unavailable.'
+    group = 'verification'
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform { includeTags 'toolchain' }
+    shouldRunAfter test
 }

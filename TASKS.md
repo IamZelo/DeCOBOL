@@ -50,7 +50,7 @@
 - [x] Add `ir` CLI and version 1 IR JSON report. Verify supported and incomplete fixtures, deterministic output, full Gradle suite and installed distribution.
 
 ## Revised Phase 2 milestones (next tasks)
-- [ ] P2-02: differential testing infrastructure using GnuCOBOL. This renumbers the former P3-01 oracle harness. Pin compiler/version/flags, sandbox execution, compare exact observable results and extend initialization analysis before any unsupported read is translated.
+- [x] P2-02: differential testing infrastructure using GnuCOBOL. The trusted-local-fixture harness checks GnuCOBOL 3.2.0 and Java 21, compiles and runs in separate temporary directories, compares exact stdout/stderr/exit, and reports stage failures. Existing conservative initialization diagnostics remain in force; no unsupported read is translated.
 - [ ] P2-03: initial deterministic Java generation. This renumbers the former P2-02 DISPLAY generation task. Include minimal runtime semantics required by the first generated fixture; do not wait for P2-04 where correctness requires them.
 - [ ] P2-04: COBOL compatibility runtime expansion.
 - [ ] P2-05: data movement and arithmetic. This expands the former P2-03 MOVE/arithmetic work.

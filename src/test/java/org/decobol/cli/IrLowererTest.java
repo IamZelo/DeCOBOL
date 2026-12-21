@@ -164,6 +164,20 @@ class IrLowererTest {
         assertEquals("SHAREDID", right.programs().getFirst().name());
         assertNotEquals(left.programs().getFirst().id(), right.programs().getFirst().id());
     }
+    @Test void duplicateProgramIdsKeepDeclarationOwnership() throws Exception {
+        String source = Files.readString(Path.of(getClass().getResource("/ir-nested.cbl").toURI()))
+                .replace("INNERIR", "OUTERIR");
+        Path file = temp.resolve("duplicate.cbl"); Files.writeString(file, source);
+        var result = lowerFile(file);
+        assertEquals(2, result.programs().size(), result.diagnostics().toString());
+        assertNotEquals(result.programs().get(0).id(), result.programs().get(1).id());
+        assertEquals(2, result.declarations().stream().map(IrDeclaration::symbolId).distinct().count());
+        for (var program : result.programs()) {
+            var display = (IrOperation.Display) program.operations().getFirst();
+            assertEquals(program.id(), result.referencedDeclarations(display).getFirst().programId());
+        }
+        assertTrue(result.diagnostics().stream().anyMatch(d -> d.code().equals("DUPLICATE_PROGRAM_ID")));
+    }
 
     @Test void figurativeDisplayOperandStaysUnsupported() throws Exception {
         var result = lower("ir-unsupported-expression.cbl");

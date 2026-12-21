@@ -1,5 +1,12 @@
 # Verification strategy
 
+## P2-02 required tests
+
+Run `./gradlew test installDist --no-daemon --offline` for unit, process and existing regression tests. Run `./gradlew toolchainIntegrationTest --no-daemon --offline` for real GnuCOBOL/Java cases; this task fails explicitly when the selected toolchain is missing or incompatible. Integration tests cover normal matches, identical stdin delivery, compile failures, compiling but incorrect Java candidates, timeout, output limit and CLI JSON. Unit tests cover exact stream differences, padding, prefix, binary bytes, stderr and exit codes. Process tests cover startup failure, closed stdin, timeout and concurrent large-stream draining.
+
+The local probe used `cobc (GnuCOBOL) 3.2.0`, `javac 21.0.13.1`, and `openjdk 21.0.13.1`. The `Storage.cbl` compile flags were `-x -std=default -fixed`; compilation succeeded with an overlength VALUE warning. Exact stdout hex was `5b41424320205d5b20582059205d5b2020205d5b4c4f4e5d0a2b3031322e33307c2d3031322e33307c3031322e33307c3030302e30300a303031322e33300a`, stderr empty, exit 0. This corresponds to `[ABC  ][ X Y ][   ][LON]`, followed by `+012.30|-012.30|012.30|000.00`, then literal `0012.30`, each line terminated by LF. These bytes come from executing GnuCOBOL, not BigDecimal formatting assumptions. The `ir-supported.cbl` oracle produced `BEGINABC  0012.30\n` (hex `424547494e4142432020303031322e33300a`). Overlength initialization is a compiler warning and probe only; it does not expand the supported IR subset.
+
+
 Use unit tests for preprocessing, parsing, symbol resolution, PIC mapping, IR and lowering. Add golden IR/Java snapshots where useful, but do not equate snapshots with behavioural correctness. Use JUnit and later jqwik for boundary/property tests.
 
 Differential runner: compile supported original COBOL with GnuCOBOL under explicit dialect/source-format settings; compile generated Java with javac; run both against identical controlled inputs, clock, locale and fixtures; compare exit status, stdout, relevant records/files and observable state. Normalize only documented platform differences. Record tool versions, inputs, commands and results. Use timeouts and restricted containers, no network or production credentials, limited resources and temporary directories. A missing oracle is an explicit unverified status, not a pass.

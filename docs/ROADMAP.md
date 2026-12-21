@@ -13,3 +13,6 @@ The former P3-01 oracle harness is now P2-02, before Java generation. The former
 Before any LLM integration, add semantic task partitioning, dependency-aware context assembly, context deduplication and compression, model-specific token budget management, controlled context retrieval tools, and context efficiency plus migration accuracy benchmarking. Retrieve verified graph relationships for symbols, statements and programs; embeddings are not assumed necessary. Internal AST, symbol, graph and IR structures are not mandatory prompt content.
 
 No phase implies full COBOL dialect support. Do not start a later phase merely because scaffolding exists.
+# P2-02 status
+
+Differential verification for trusted fixed-format local fixtures is implemented before Java generation. The engine compares exact stdout, stderr and exit codes, and keeps compilation, timeout, toolchain and output-limit failures separate. P2-03 remains the next development milestone; generated Java must later be explicitly linked to its IR and verification cases.

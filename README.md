@@ -34,3 +34,18 @@ The dependency report additionally distinguishes `dependencyStatus` (`RESOLVED` 
 The first executable oracle is locally installed GnuCOBOL 3.2.0 with `-std=default -fixed`. For the verified simple working-storage subset, no-VALUE alphanumeric fields start as spaces and no-VALUE numeric fields start as zero. A first executable DISPLAY of a simple no-VALUE field produces `IMPLICIT_INITIAL_VALUE_UNVERIFIED` until the source dialect is confirmed. Later reads require control/data flow analysis; this diagnostic does not claim complete read-before-write detection. See `docs/COBOL_SEMANTICS.md` and `docs/TESTING.md`.
 
 Start with small standalone COBOL programs. Establish differential tests before adding AI or attempting CardDemo. Local inference is preferred; no cloud service is required by design.
+
+## P2-02 differential verification
+
+`verify` compares a fixed-format COBOL program with explicitly supplied, manually written Java source. It does not generate Java or change IR verification status.
+
+```sh
+./gradlew test installDist --no-daemon --offline
+./gradlew toolchainIntegrationTest --no-daemon --offline
+build/install/decobol/bin/decobol verify src/test/resources/verification/Hello.cbl \
+  --java src/test/resources/verification/Hello.java --main-class Hello --output verification.json
+```
+
+Options include repeatable `--java`, `--copybook-dir`, and `--arg`, plus `--stdin-file`, `--cobc`, `--javac`, `--java-executable`, `--compile-timeout-seconds`, `--timeout-seconds`, `--output-limit-bytes`, `--case-id`, `--reference-profile`, and `--retain-artifacts`. `--format FIXED` and profile `GNUCOBOL_3_2_DEFAULT_FIXED` are the only executable choices. Output defaults to JSON on stdout, with no progress text there. Exit codes: `0` normal matching execution, `1` mismatch or unsuccessful verification, `2` invalid arguments, `3` unavailable toolchain or infrastructure failure. The `toolchainIntegrationTest` task fails if GnuCOBOL 3.2.0 or Java 21 is unavailable.
+
+The reference profile is `GNUCOBOL_3_2_DEFAULT_FIXED`, using `cobc -x -std=default -fixed`; the harness checks the installed version before compiling. `javac --release 21 -encoding UTF-8` compiles candidates. Reports preserve raw stdout and stderr as Base64, exit codes, tool versions, compiler arguments, source hashes, mismatch offsets and escaped previews. `semanticResult` omits timing and temporary paths for deterministic comparison. A match applies only to the supplied sources, input, toolchain, and policy. The harness is for trusted local fixtures: temporary directories, ProcessBuilder and timeouts are not a security sandbox.

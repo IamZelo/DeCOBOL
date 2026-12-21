@@ -1,5 +1,10 @@
 # COBOL semantic contract
 
+## P2-02 executed storage probes
+
+With GnuCOBOL 3.2.0 `-x -std=default -fixed`, a PIC X(5) initialized from `ABC` displayed two trailing spaces, a PIC X(5) initialized from ` X Y ` kept both edge spaces, and `VALUE SPACES` displayed three spaces. An overlength `LONG` into PIC X(3) displayed `LON` and produced a compile warning. PIC S9(3)V99 displayed `+012.30` for positive and `-012.30` for negative values; unsigned PIC 9(3)V99 displayed `012.30`, and numeric zero displayed `000.00`. The literal `0012.30` displayed exactly those bytes. The exact combined output is recorded in `docs/TESTING.md`. These observations are limited to this compiler profile and these fixtures; they are not Java formatting rules or proof of other dialects.
+
+
 - PIC 9, S9, V, X, USAGE, sign, scale, storage width and dialect must be represented separately. Use BigDecimal for exact decimal arithmetic, not float/double. Integer types only when range and semantics justify them.
 - Each operand retains its own scale; apply destination scale at assignment, not prematurely during COMPUTE. Truncation, overflow, ON SIZE ERROR and ROUNDED must follow the selected dialect and statement. HALF_UP is not a universal default; use it only where verified appropriate.
 - PIC X moves require fixed-width semantics, padding and truncation; distinguish alphanumeric, numeric and group moves. Numeric high-order truncation must follow receiving field rules. Test signed and unsigned cases.
