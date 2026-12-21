@@ -27,7 +27,7 @@ class DependenciesCliTest {
         assertEquals(0, first.code(), first.err()); assertEquals(first.out(), second.out());
         var tree = json.readTree(first.out());
         assertEquals("COMPLETE", tree.path("status").asText());
-        assertEquals(1, tree.path("schemaVersion").asInt());
+        assertEquals(2, tree.path("schemaVersion").asInt());
         assertEquals(2, tree.path("sourceFiles").size());
         assertTrue(tree.path("edges").findValuesAsText("type").contains("COPY"));
     }

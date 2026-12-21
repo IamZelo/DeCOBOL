@@ -1,0 +1,16 @@
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. FIELDS.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 LEFT-GROUP.
+          05 ITEM PIC X(4) VALUE 'AB'.
+          05 FILLER PIC X VALUE SPACE.
+       01 RIGHT-GROUP.
+          05 ITEM PIC 9(3) VALUE 0.
+          05 COUNT-N PIC S9(4)V99 VALUE -1.25.
+          05 PACKED-N PIC 9(5) COMP-3.
+          05 FLAG PIC X.
+             88 ENABLED VALUE 'Y'.
+       77 SOLO PIC 9 VALUE 1.
+       PROCEDURE DIVISION.
+           STOP RUN.

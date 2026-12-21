@@ -27,6 +27,7 @@ class AstCliTest {
         assertEquals("", first.stderr());
         var tree = json.readTree(first.stdout());
         assertEquals("AST", tree.get("reportKind").asText());
+        assertEquals(2, tree.get("schemaVersion").asInt());
         assertEquals("COMPILATION_UNIT", tree.get("astRoots").get(0).get("kind").asText());
         assertEquals(first.stdout(), run("ast", fixture("simple-storage.cbl"), "--format", "FIXED").stdout());
         Path output = temp.resolve("ast.json");

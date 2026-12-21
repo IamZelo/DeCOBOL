@@ -15,12 +15,16 @@ final class ProLeapAstExtractor {
     private final Path source;
     private final List<WorkingStorageSymbol> symbols;
     private final Map<Integer, WorkingStorageSymbol> symbolsByToken;
+    private final Map<Integer, String> programIdentitiesByToken;
     private final List<Diagnostic> diagnostics;
     private int nextId;
+    private String currentProgramIdentity;
 
     ProLeapAstExtractor(Path source, List<WorkingStorageSymbol> symbols,
-                        Map<Integer, WorkingStorageSymbol> symbolsByToken, List<Diagnostic> diagnostics) {
-        this.source = source; this.symbols = symbols; this.symbolsByToken = symbolsByToken; this.diagnostics = diagnostics;
+                        Map<Integer, WorkingStorageSymbol> symbolsByToken, Map<Integer, String> programIdentitiesByToken,
+                        List<Diagnostic> diagnostics) {
+        this.source = source; this.symbols = symbols; this.symbolsByToken = symbolsByToken;
+        this.programIdentitiesByToken = programIdentitiesByToken; this.diagnostics = diagnostics;
     }
 
     List<AstNode> extract(List<? extends ParserRuleContext> units) {
@@ -30,6 +34,22 @@ final class ProLeapAstExtractor {
     }
 
     private List<AstNode> nodes(ParserRuleContext ctx) {
+        if (ctx instanceof Cobol85Parser.ProgramUnitContext) {
+            String previous = currentProgramIdentity;
+            currentProgramIdentity = programIdentitiesByToken.get(ctx.getStart().getTokenIndex());
+            int id = nextId++;
+            var result = children(ctx);
+            var attrs = currentProgramIdentity == null ? Map.<String, String>of() :
+                    Map.of("identity", currentProgramIdentity, "name",
+                            ctx instanceof Cobol85Parser.ProgramUnitContext program && program.identificationDivision() != null &&
+                            program.identificationDivision().programIdParagraph() != null &&
+                            program.identificationDivision().programIdParagraph().programName() != null
+                                    ? program.identificationDivision().programIdParagraph().programName().getText()
+                                    : currentProgramIdentity);
+            currentProgramIdentity = previous;
+            return List.of(new AstNode("node-" + id, AstNode.Kind.PROGRAM_UNIT, span(ctx), attrs, null,
+                    AstNode.Resolution.NOT_APPLICABLE, AstNode.Support.EXTRACTED, result));
+        }
         if (ctx instanceof Cobol85Parser.StatementContext statement) {
             for (int i = 0; i < statement.getChildCount(); i++)
                 if (statement.getChild(i) instanceof ParserRuleContext child) {
@@ -101,7 +121,8 @@ final class ProLeapAstExtractor {
         terminals(ctx, tokens);
         var names = tokens.stream().filter(t -> !t.equalsIgnoreCase("OF") && !t.equalsIgnoreCase("IN")).toList();
         String name = names.isEmpty() ? ctx.getText() : names.getFirst();
-        var candidates = symbols.stream().filter(s -> s.name() != null && s.name().equalsIgnoreCase(name)).toList();
+        var candidates = symbols.stream().filter(s -> currentProgramIdentity != null &&
+                s.identity().startsWith(currentProgramIdentity + "/") && s.name() != null && s.name().equalsIgnoreCase(name)).toList();
         if (names.size() > 1) candidates = candidates.stream().filter(s -> {
             String identity = s.parentIdentity().toUpperCase(Locale.ROOT);
             for (int i = 1; i < names.size(); i++) if (!identity.contains("/" + names.get(i).toUpperCase(Locale.ROOT) + "#")) return false;

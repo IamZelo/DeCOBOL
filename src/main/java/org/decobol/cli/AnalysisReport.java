@@ -12,7 +12,7 @@ public final class AnalysisReport {
 
     public static String write(Path source, ParseResult result) throws JsonProcessingException {
         ObjectNode report = JSON.createObjectNode();
-        report.put("schemaVersion", 1);
+        report.put("schemaVersion", 2);
         report.put("source", source.normalize().toString());
         report.put("sourceFormat", result.format().name());
         report.put("status", result.status().name());

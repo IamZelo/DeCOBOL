@@ -111,8 +111,11 @@ public final class ProjectAnalyzer {
                 }
                 int ordinal = 0;
                 for (var rootNode : ast.roots()) {
-                    var programIds = descendants(rootNode).stream().filter(n -> n.kind() == AstNode.Kind.PROGRAM_ID).toList();
-                    for (var idNode : programIds) {
+                    var programUnits = descendants(rootNode).stream().filter(n -> n.kind() == AstNode.Kind.PROGRAM_UNIT).toList();
+                    for (var programUnit : programUnits) {
+                        var owned = ownedDescendants(programUnit);
+                        var idNode = owned.stream().filter(n -> n.kind() == AstNode.Kind.PROGRAM_ID).findFirst().orElse(null);
+                        if (idNode == null) { issue(diagnostics, "PROGRAM_ID_UNRESOLVED", "PROGRAM-ID unavailable", programUnit.span()); continue; }
                         var name = idNode.attributes().get("name");
                         if (name == null || name.isBlank()) { issue(diagnostics, "PROGRAM_ID_UNRESOLVED", "PROGRAM-ID unavailable", idNode.span()); continue; }
                         String programId = "program:" + file.id() + "#" + ordinal++ + ":" + name.toUpperCase(Locale.ROOT);
@@ -121,7 +124,7 @@ public final class ProjectAnalyzer {
                         edges.add(new DependencyEdge("edge-" + edges.size(), file.id(), programId, name,
                                 DependencyEdge.Type.DECLARES_PROGRAM, DependencyEdge.Resolution.RESOLVED, idNode.span(), List.of()));
                         programsByName.computeIfAbsent(name.toUpperCase(Locale.ROOT), ignored -> new ArrayList<>()).add(programId);
-                        for (var call : descendants(rootNode).stream().filter(n -> n.kind() == AstNode.Kind.CALL).toList()) {
+                        for (var call : owned.stream().filter(n -> n.kind() == AstNode.Kind.CALL).toList()) {
                             var kind = call.attributes().get("targetKind");
                             var expression = call.attributes().getOrDefault("targetExpression", call.attributes().getOrDefault("text", ""));
                             pending.add(new PendingCall(programId, expression, !"LITERAL".equals(kind), call.span(),
@@ -200,6 +203,17 @@ public final class ProjectAnalyzer {
         while (!stack.isEmpty()) {
             var node = stack.pop(); result.add(node);
             for (int i = node.children().size() - 1; i >= 0; i--) stack.push(node.children().get(i));
+        }
+        return result;
+    }
+    private static List<AstNode> ownedDescendants(AstNode programUnit) {
+        var result = new ArrayList<AstNode>(); var stack = new ArrayDeque<AstNode>(); stack.push(programUnit);
+        while (!stack.isEmpty()) {
+            var node = stack.pop(); result.add(node);
+            for (int i = node.children().size() - 1; i >= 0; i--) {
+                var child = node.children().get(i);
+                if (child.kind() != AstNode.Kind.PROGRAM_UNIT) stack.push(child);
+            }
         }
         return result;
     }

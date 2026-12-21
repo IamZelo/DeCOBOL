@@ -7,7 +7,7 @@ import java.util.Map;
 public record AstNode(String id, Kind kind, SourceSpan span, Map<String, String> attributes,
                       String symbolRef, Resolution resolution, Support support, List<AstNode> children) {
     public enum Kind {
-        COMPILATION_UNIT, IDENTIFICATION_DIVISION, PROGRAM_ID, DATA_DIVISION, WORKING_STORAGE,
+        COMPILATION_UNIT, PROGRAM_UNIT, IDENTIFICATION_DIVISION, PROGRAM_ID, DATA_DIVISION, WORKING_STORAGE,
         DATA_DECLARATION, PROCEDURE_DIVISION, SECTION, PARAGRAPH, SENTENCE,
         DISPLAY, MOVE, ADD, SUBTRACT, COMPUTE, IF, THEN, ELSE, STOP_RUN, GOBACK, PERFORM, CALL,
         IDENTIFIER, NUMERIC_LITERAL, STRING_LITERAL, LITERAL, ARITHMETIC_EXPRESSION,

@@ -10,5 +10,11 @@
 - CICS, VSAM, BMS, JCL, DB2 and encoding/packed decimal require explicit adapters or unsupported status. GnuCOBOL is not a full mainframe emulator.
 - Use readable Java names (lowerCamelCase where appropriate), collision-safe mapping and traceability; style is secondary to behaviour.
 
+## First oracle dialect and implicit initialization
+
+The first differential verification profile is GnuCOBOL 3.2.0 with `-std=default -fixed`. For the verified simple working-storage subset, an alphanumeric item with no VALUE starts as spaces and a numeric item with no VALUE starts as zero. An explicit VALUE remains distinct from this default. This profile is a test target; a program's original compiler and dialect must be confirmed separately. The local fixture `implicit-initialization.cbl` printed `[   ]00Z` under the default profile and NUL bytes in the brackets under `-std=ibm`.
+
+Until source dialect is established, a first executable DISPLAY that reads a uniquely resolved simple no-VALUE item is diagnosed as `IMPLICIT_INITIAL_VALUE_UNVERIFIED` and marks analysis incomplete. Later reads, aliases, group initialization, condition names and control-flow-dependent writes are not inferred from this check. Add data-flow analysis before translating any case that may depend on them. The [GnuCOBOL Programmer's Guide](https://gnucobol.sourceforge.io/HTML/gnucobpg.html) describes its initialization defaults and cautions that other compilers differ.
+
 ## First supported subset (proposal)
-Standalone fixed/free-format programs with simple working-storage fields, literals, DISPLAY, MOVE, arithmetic and IF, followed by basic PERFORM/EVALUATE. Add constructs only with positive, boundary and unsupported-case tests.
+Standalone fixed-format programs with simple working-storage fields, literals, DISPLAY, MOVE, arithmetic and IF, followed by basic PERFORM/EVALUATE. ProLeap v2.4.0's installed source-format enum has no verified FREE mode. Add constructs only with positive, boundary and unsupported-case tests.

@@ -31,7 +31,7 @@ class AnalyzeCliTest {
         assertEquals(0, first.code());
         assertEquals("", first.err());
         var tree = json.readTree(first.out());
-        assertEquals(1, tree.get("schemaVersion").asInt());
+        assertEquals(2, tree.get("schemaVersion").asInt());
         assertEquals("PARSED", tree.get("status").asText());
         assertEquals(3, tree.get("workingStorageSymbols").size());
         assertTrue(tree.get("workingStorageSymbols").get(2).get("rawValue").isNull());

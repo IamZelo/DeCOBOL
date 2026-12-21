@@ -15,9 +15,11 @@ import io.proleap.cobol.asg.metamodel.data.datadescription.*;
 import io.proleap.cobol.asg.params.impl.CobolParserParamsImpl;
 import io.proleap.cobol.Cobol85Parser;
 import org.antlr.v4.runtime.ParserRuleContext;
+import org.antlr.v4.runtime.misc.Interval;
 
 public final class ProLeapParserAdapter implements CobolAstParser {
     private static final Pattern SYNTAX = Pattern.compile("^syntax error in line (\\d+):(\\d+) (.*)$", Pattern.DOTALL);
+    private record ProgramScope(Cobol85Parser.ProgramUnitContext ctx, String identity) {}
 
     @Override
     public ParseResult parse(ParseRequest request) {
@@ -40,24 +42,42 @@ public final class ProLeapParserAdapter implements CobolAstParser {
                     : analyzeWithCopybooks(runner, request, format);
             var units = new ArrayList<>(program.getCompilationUnits());
             units.sort(Comparator.comparingInt(u -> u.getCtx().getStart().getTokenIndex()));
-            var names = units.stream().map(unit -> unit.getName()).toList();
-            if (names.isEmpty()) return new AstResult(failure(request, "NO_COMPILATION_UNIT", "No compilation unit was parsed", null), List.of());
+            var programUnits = units.stream().flatMap(unit -> unit.getProgramUnits().stream())
+                    .sorted(Comparator.comparingInt(unit -> unit.getCtx().getStart().getTokenIndex())).toList();
+            if (programUnits.isEmpty()) return new AstResult(failure(request, "NO_COMPILATION_UNIT", "No compilation unit was parsed", null), List.of());
             var symbols = new ArrayList<WorkingStorageSymbol>();
             var diagnostics = new ArrayList<Diagnostic>();
             var symbolsByToken = new java.util.HashMap<Integer, WorkingStorageSymbol>();
-            for (var unit : units) {
-                inspectProcedure(path, unit.getCtx(), diagnostics);
-                var data = unit.getProgramUnit().getDataDivision();
+            var names = new ArrayList<String>();
+            var seenNames = new java.util.HashMap<String, Integer>();
+            var scopes = new ArrayList<ProgramScope>();
+            var programIdentitiesByToken = new java.util.HashMap<Integer, String>();
+            for (var unit : programUnits) {
+                var ctx = (Cobol85Parser.ProgramUnitContext) unit.getCtx();
+                var programId = ctx.identificationDivision() == null ? null : ctx.identificationDivision().programIdParagraph();
+                String programName = programId == null || programId.programName() == null ? null : programId.programName().getText();
+                if (programName == null || programName.isBlank()) {
+                    issue(diagnostics, "PROGRAM_ID_UNAVAILABLE", span(path, ctx));
+                    programName = "UNRESOLVED_PROGRAM_" + names.size();
+                }
+                names.add(programName);
+                int duplicate = seenNames.merge(programName.toUpperCase(java.util.Locale.ROOT), 1, Integer::sum);
+                if (duplicate > 1) issue(diagnostics, "DUPLICATE_PROGRAM_ID", span(path, programId == null ? ctx : programId));
+                String programIdentity = duplicate == 1 ? programName : programName + "#" + (duplicate - 1);
+                scopes.add(new ProgramScope(ctx, programIdentity));
+                programIdentitiesByToken.put(ctx.getStart().getTokenIndex(), programIdentity);
+                if (ctx.procedureDivision() != null) inspectProcedure(path, ctx.procedureDivision(), diagnostics);
+                var data = unit.getDataDivision();
                 if (data == null || data.getWorkingStorageSection() == null) continue;
                 var entries = new ArrayList<>(data.getWorkingStorageSection().getDataDescriptionEntries());
                 entries.sort(Comparator.comparingInt(e -> e.getCtx().getStart().getTokenIndex()));
                 var identities = new IdentityHashMap<DataDescriptionEntry, String>();
                 for (var entry : entries) {
                     var parent = entry.getParentDataDescriptionEntryGroup();
-                    var parentId = parent == null ? unit.getName() : identities.get(parent);
+                    var parentId = parent == null ? programIdentity : identities.get(parent);
                     if (parentId == null) {
                         issue(diagnostics, "UNRESOLVED_PARENT", span(path, entry));
-                        parentId = unit.getName() + "/UNRESOLVED_PARENT";
+                        parentId = programIdentity + "/UNRESOLVED_PARENT";
                     }
                     String name = entry.getName() == null && entry instanceof DataDescriptionEntryGroup filler &&
                             Boolean.TRUE.equals(filler.getFiller()) ? "FILLER" : entry.getName();
@@ -65,17 +85,22 @@ public final class ProLeapParserAdapter implements CobolAstParser {
                     identities.put(entry, identity);
                     var group = entry instanceof DataDescriptionEntryGroup g ? g : null;
                     var condition = entry instanceof DataDescriptionEntryCondition c ? c : null;
-                    String pic = group == null || group.getPictureClause() == null ? null : group.getPictureClause().getCtx().getText();
-                    String value = group != null && group.getValueClause() != null ? group.getValueClause().getCtx().getText()
-                            : condition != null && condition.getValueClause() != null ? condition.getValueClause().getCtx().getText() : null;
-                    String usage = group == null || group.getUsageClause() == null ? null : group.getUsageClause().getCtx().getText();
+                    String pic = group == null || group.getPictureClause() == null ? null : clauseText(group.getPictureClause().getCtx());
+                    String value = group != null && group.getValueClause() != null ? clauseText(group.getValueClause().getCtx())
+                            : condition != null && condition.getValueClause() != null ? clauseText(condition.getValueClause().getCtx()) : null;
+                    String usage = group == null || group.getUsageClause() == null ? null : clauseText(group.getUsageClause().getCtx());
                     var kind = condition != null ? WorkingStorageSymbol.Kind.CONDITION : group == null ? WorkingStorageSymbol.Kind.OTHER
-                            : pic == null ? WorkingStorageSymbol.Kind.GROUP : WorkingStorageSymbol.Kind.ELEMENTARY;
+                            : group.getPictureClause() == null ? WorkingStorageSymbol.Kind.GROUP : WorkingStorageSymbol.Kind.ELEMENTARY;
                     var span = span(path, entry);
-                    var picture = picture(pic);
+                    if (group != null && group.getPictureClause() != null && pic == null) issue(diagnostics, "CLAUSE_TEXT_UNAVAILABLE", span);
+                    if ((group != null && group.getValueClause() != null || condition != null && condition.getValueClause() != null) && value == null)
+                        issue(diagnostics, "CLAUSE_TEXT_UNAVAILABLE", span);
+                    if (group != null && group.getUsageClause() != null && usage == null) issue(diagnostics, "CLAUSE_TEXT_UNAVAILABLE", span);
+                    var picture = group == null || group.getPictureClause() == null ? null
+                            : picture(group.getPictureClause().getPictureString());
                     if (group != null && group.getRedefinesClause() != null) issue(diagnostics, "REDEFINES_UNSUPPORTED", span);
                     if (group != null && !group.getOccursClauses().isEmpty()) issue(diagnostics, "OCCURS_UNSUPPORTED", span);
-                    if (usage != null && !usage.toUpperCase().matches("USAGE(IS)?DISPLAY"))
+                    if (usage != null && !usage.toUpperCase().replaceAll("\\s+", "").matches("USAGE(IS)?DISPLAY"))
                         issue(diagnostics, "USAGE_UNSUPPORTED", span);
                     if (pic != null && picture == null) issue(diagnostics, "PICTURE_UNSUPPORTED", span);
                     if (kind == WorkingStorageSymbol.Kind.OTHER || entry.getLevelNumber() == null ||
@@ -87,7 +112,9 @@ public final class ProLeapParserAdapter implements CobolAstParser {
                     symbolsByToken.put(entry.getCtx().getStart().getTokenIndex(), symbol);
                 }
             }
-            var roots = ast ? new ProLeapAstExtractor(path, symbols, symbolsByToken, diagnostics).extract(units.stream().map(u -> u.getCtx()).toList()) : List.<AstNode>of();
+            for (var scope : scopes) detectFirstDisplayImplicitInitialization(path, scope, symbols, diagnostics);
+            var roots = ast ? new ProLeapAstExtractor(path, symbols, symbolsByToken, programIdentitiesByToken, diagnostics)
+                    .extract(units.stream().map(u -> u.getCtx()).toList()) : List.<AstNode>of();
             return new AstResult(new ParseResult(diagnostics.isEmpty() ? ParseResult.Status.PARSED : ParseResult.Status.INCOMPLETE,
                     request.format(), names, diagnostics, symbols), roots);
         } catch (IOException e) {
@@ -123,6 +150,64 @@ public final class ProLeapParserAdapter implements CobolAstParser {
 
     private static void issue(List<Diagnostic> diagnostics, String code, SourceSpan span) {
         diagnostics.add(new Diagnostic(Diagnostic.Severity.ERROR, code, code.replace('_', ' '), span));
+    }
+
+    /** Token indexes refer to ProLeap's preprocessed input, never to verified original-source text. */
+    private static String clauseText(ParserRuleContext ctx) {
+        var start = ctx.getStart(); var stop = ctx.getStop();
+        if (start == null || stop == null || start.getInputStream() == null ||
+                start.getInputStream() != stop.getInputStream() || start.getStartIndex() < 0 ||
+                stop.getStopIndex() < start.getStartIndex()) return null;
+        return start.getInputStream().getText(Interval.of(start.getStartIndex(), stop.getStopIndex()));
+    }
+
+    /** Proven only for a first executable DISPLAY; later reads need control/data flow analysis. */
+    private static void detectFirstDisplayImplicitInitialization(java.nio.file.Path path, ProgramScope scope,
+            List<WorkingStorageSymbol> symbols, List<Diagnostic> diagnostics) {
+        var procedure = scope.ctx().procedureDivision();
+        if (procedure == null) return;
+        var first = firstStatement(procedure);
+        if (first == null || first.displayStatement() == null) return;
+        var identifiers = new ArrayList<Cobol85Parser.IdentifierContext>();
+        collectIdentifiers(first.displayStatement(), identifiers);
+        var reported = new java.util.HashSet<String>();
+        for (var identifier : identifiers) {
+            var candidates = symbols.stream().filter(s -> s.identity().startsWith(scope.identity() + "/") &&
+                    s.name() != null && s.name().equalsIgnoreCase(identifier.getText())).toList();
+            if (candidates.size() != 1) continue;
+            var symbol = candidates.getFirst();
+            if (symbol.kind() != WorkingStorageSymbol.Kind.ELEMENTARY || symbol.picture() == null ||
+                    symbol.rawValue() != null || !reported.add(symbol.identity())) continue;
+            String parent = symbol.parentIdentity();
+            boolean groupValue = false;
+            while (parent != null) {
+                String identity = parent;
+                var ancestor = symbols.stream().filter(s -> s.identity().equals(identity)).findFirst();
+                if (ancestor.isEmpty()) break;
+                if (ancestor.get().rawValue() != null) { groupValue = true; break; }
+                parent = ancestor.get().parentIdentity();
+            }
+            if (!groupValue) diagnostics.add(new Diagnostic(Diagnostic.Severity.ERROR,
+                    "IMPLICIT_INITIAL_VALUE_UNVERIFIED",
+                    "First DISPLAY reads " + symbol.name() + " without VALUE; GnuCOBOL default initialization is the selected oracle, but source-dialect behavior is unverified",
+                    span(path, identifier)));
+        }
+    }
+
+    private static Cobol85Parser.StatementContext firstStatement(ParserRuleContext ctx) {
+        if (ctx instanceof Cobol85Parser.StatementContext statement) return statement;
+        for (int i = 0; i < ctx.getChildCount(); i++)
+            if (ctx.getChild(i) instanceof ParserRuleContext child) {
+                var found = firstStatement(child);
+                if (found != null) return found;
+            }
+        return null;
+    }
+
+    private static void collectIdentifiers(ParserRuleContext ctx, List<Cobol85Parser.IdentifierContext> out) {
+        if (ctx instanceof Cobol85Parser.IdentifierContext identifier) { out.add(identifier); return; }
+        for (int i = 0; i < ctx.getChildCount(); i++)
+            if (ctx.getChild(i) instanceof ParserRuleContext child) collectIdentifiers(child, out);
     }
 
     private static void inspectProcedure(java.nio.file.Path path, ParserRuleContext ctx, List<Diagnostic> diagnostics) {

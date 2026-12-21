@@ -4,6 +4,15 @@ Use unit tests for preprocessing, parsing, symbol resolution, PIC mapping, IR an
 
 Differential runner: compile supported original COBOL with GnuCOBOL under explicit dialect/source-format settings; compile generated Java with javac; run both against identical controlled inputs, clock, locale and fixtures; compare exit status, stdout, relevant records/files and observable state. Normalize only documented platform differences. Record tool versions, inputs, commands and results. Use timeouts and restricted containers, no network or production credentials, limited resources and temporary directories. A missing oracle is an explicit unverified status, not a pass.
 
+For the first fixed-format fixtures, the installed oracle is GnuCOBOL 3.2.0 with `-std=default -fixed`. Compile and run the isolated initialization probe with:
+
+```sh
+cobc -x -std=default -fixed -o /tmp/decobol-init-probe src/test/resources/implicit-initialization.cbl
+timeout 5s /tmp/decobol-init-probe
+```
+
+The verified stdout bytes are `b'[   ]00Z\n'`. With `-std=ibm` on the same fixture, the alphanumeric field instead contains three NUL bytes. Record compiler version, flags and raw bytes; do not normalize away this difference. P3-01 builds the automated oracle and differential harness before P2-02 Java generation.
+
 Test numeric limits, negative values, implied decimals, rounding, truncation, padding, initial values, branch boundaries, loop termination, missing copybooks, unknown statements and repeated AI failures. Add Payment regression only after obtaining actual source and layout. Keep CardDemo integration separate from small deterministic fixtures.
 
 Report counts of supported/unsupported nodes, compilation outcome, differential tests passed/failed/skipped and unresolved diagnostics. Finite tests do not prove general equivalence. Never silently skip unsupported operations.

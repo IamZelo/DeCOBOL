@@ -115,4 +115,19 @@ class ProjectAnalyzerTest {
         assertTrue(result.graph().edges().stream().anyMatch(e -> e.type() == DependencyEdge.Type.COPY &&
                 e.resolution() == DependencyEdge.Resolution.RESOLVED && "search0:SHARED.inc".equals(e.targetId())));
     }
+
+    @Test void nestedProgramsOwnOnlyTheirOwnCalls() throws Exception {
+        write("different-name.cbl", "       IDENTIFICATION DIVISION.\n       PROGRAM-ID. OUTER.\n" +
+                "       PROCEDURE DIVISION.\n           CALL 'INNER'.\n           STOP RUN.\n" +
+                "       IDENTIFICATION DIVISION.\n       PROGRAM-ID. INNER.\n" +
+                "       PROCEDURE DIVISION.\n           STOP RUN.\n" +
+                "       END PROGRAM INNER.\n       END PROGRAM OUTER.\n");
+        var result = run();
+        var outer = program(result, "OUTER"); var inner = program(result, "INNER");
+        assertEquals(List.of(inner.id()), result.graph().direct(outer.id()));
+        assertTrue(result.graph().direct(inner.id()).isEmpty());
+        assertEquals(1, result.graph().edges().stream().filter(e -> e.type() == DependencyEdge.Type.STATIC_CALL).count());
+        assertTrue(result.graph().nodes().stream().filter(n -> n.kind() == DependencyNode.Kind.PROGRAM)
+                .allMatch(n -> n.id().contains("different-name.cbl")));
+    }
 }

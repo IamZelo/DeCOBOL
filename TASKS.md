@@ -37,10 +37,16 @@
 - [x] Add immutable dependency graph, reverse/transitive lookup, strongly connected components, cycles, dependency-first component groups, JSON CLI and fixtures.
 - [x] Run full Gradle tests and distribution, then execute valid, missing, ambiguous and cyclic CLI fixtures twice to verify stable JSON and exit codes.
 
+## Completed: P1-07 parser contract and oracle baseline (before P2-01)
+- [x] Preserve PIC, VALUE and USAGE clause spacing from ProLeap's preprocessed character stream; use its picture string for supported simple PIC interpretation. Keep absent VALUE null.
+- [x] Derive compilation-unit names and symbol roots from parsed PROGRAM-ID, including nested programs; retain AST program-unit ownership so CALL edges do not leak between programs. Bump analysis, AST and dependency report schemas to version 2.
+- [x] Select GnuCOBOL 3.2 `-std=default -fixed` as the first verification profile. Compile and run an isolated fixture: no-VALUE PIC X(3) yielded three spaces and no-VALUE PIC 9(2) yielded 00; `-std=ibm` yielded NUL bytes for the X field. Add an error diagnostic for a first executable DISPLAY that reads a simple no-VALUE item. This is bounded detection, not full data flow.
+- [x] Run complete regression suite and installed CLI; record the dialect rule and unsupported scope.
+
 ## Next tasks (not current scope)
 - [ ] P2-01: typed intermediate representation with source provenance and tests.
-- [ ] P2-02: implement DISPLAY and minimal data initialization; Java AST generation.
-- [ ] P3-01: differential test harness for first supported fixture.
+- [ ] P3-01: build the GnuCOBOL oracle/differential harness **before Java generation**. Pin compiler version and flags, run isolated fixtures with time/resource limits, capture exact stdout, stderr, exit status and relevant files. Extend read-before-write analysis beyond the first DISPLAY before translating any such reference.
+- [ ] P2-02: implement DISPLAY and minimal data initialization; Java AST generation only after P3-01 supplies an executable oracle for each supported fixture.
 - [ ] P2-03: add MOVE, arithmetic and IF incrementally with verification.
 - [ ] Add control flow and data flow analysis before claiming translations that require them.
 - [ ] Build dependency-aware bounded context for optional local LLMs after verified project dependencies and semantic analysis exist.

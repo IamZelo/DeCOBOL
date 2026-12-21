@@ -11,7 +11,7 @@ public final class DependencyReport {
 
     public static String write(Path projectRoot, ProjectResult result) throws JsonProcessingException {
         ObjectNode report = AnalysisReport.JSON.createObjectNode();
-        report.put("schemaVersion", 1);
+        report.put("schemaVersion", 2);
         report.put("reportKind", "DEPENDENCIES");
         report.put("project", result.project());
         report.put("sourceFormat", result.format().name());
