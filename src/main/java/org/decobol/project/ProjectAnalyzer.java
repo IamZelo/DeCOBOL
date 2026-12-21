@@ -150,9 +150,12 @@ public final class ProjectAnalyzer {
             String code = switch (resolution) {
                 case MISSING -> "CALL_TARGET_NOT_IN_PROJECT";
                 case AMBIGUOUS -> "CALL_TARGET_AMBIGUOUS";
+                case DYNAMIC -> "CALL_TARGET_DYNAMIC";
                 default -> null;
             };
-            if (code != null) issue(diagnostics, code, targetName + " may be external or ambiguous", call.span());
+            if (code != null) issue(diagnostics, code, resolution == DependencyEdge.Resolution.DYNAMIC
+                    ? "Dynamic CALL target is unresolved: " + call.expression()
+                    : targetName + " may be external or ambiguous", call.span());
             if (target == null) unresolved(nodes, call.sourceProgram(), edges.size(), call.expression());
             edges.add(new DependencyEdge("edge-" + edges.size(), call.sourceProgram(), target, call.expression(),
                     call.dynamic() ? DependencyEdge.Type.DYNAMIC_CALL : DependencyEdge.Type.STATIC_CALL,

@@ -40,6 +40,7 @@ class ProjectAnalyzerTest {
         var result = run();
         assertTrue(result.graph().edges().stream().anyMatch(e -> e.type() == DependencyEdge.Type.DYNAMIC_CALL && e.resolution() == DependencyEdge.Resolution.DYNAMIC && e.targetId() == null));
         assertTrue(result.graph().edges().stream().anyMatch(e -> e.type() == DependencyEdge.Type.STATIC_CALL && e.resolution() == DependencyEdge.Resolution.MISSING && e.targetId() == null));
+        assertTrue(result.diagnostics().stream().anyMatch(d -> d.code().equals("CALL_TARGET_DYNAMIC") && d.span() != null));
         assertEquals(ProjectResult.Status.INCOMPLETE, result.status());
     }
 
@@ -129,5 +130,31 @@ class ProjectAnalyzerTest {
         assertEquals(1, result.graph().edges().stream().filter(e -> e.type() == DependencyEdge.Type.STATIC_CALL).count());
         assertTrue(result.graph().nodes().stream().filter(n -> n.kind() == DependencyNode.Kind.PROGRAM)
                 .allMatch(n -> n.id().contains("different-name.cbl")));
+    }
+
+    @Test void transitiveCalledProgramCopybooksAndReadinessAreDistinct() throws Exception {
+        write("first.cbl", source("PROGA", "           CALL 'PROGB'.\n"));
+        write("second.cbl", "       IDENTIFICATION DIVISION.\n       PROGRAM-ID. PROGB.\n" +
+                "       DATA DIVISION.\n       WORKING-STORAGE SECTION.\n           COPY SECOND-COPY.\n" +
+                "       PROCEDURE DIVISION.\n           CALL 'PROGC'.\n           STOP RUN.\n");
+        write("third.cbl", "       IDENTIFICATION DIVISION.\n       PROGRAM-ID. PROGC.\n" +
+                "       DATA DIVISION.\n       WORKING-STORAGE SECTION.\n           COPY THIRD-COPY.\n" +
+                "       PROCEDURE DIVISION.\n           STOP RUN.\n");
+        write("SECOND-COPY.cpy", "       01 SECOND-FIELD PIC X.\n");
+        write("THIRD-COPY.cpy", "       01 THIRD-FIELD PIC X.\n");
+        var result = run();
+        assertEquals(List.of("file:SECOND-COPY.cpy", "file:THIRD-COPY.cpy"),
+                result.graph().relevantCopybooks(program(result, "PROGA").id()));
+        assertEquals(ProjectResult.DependencyStatus.RESOLVED, result.dependencyStatus());
+        assertEquals(ProjectResult.Status.INCOMPLETE, result.status());
+    }
+
+    @Test void initializationSemanticWarningDoesNotMakeDependencyResolutionIncomplete() throws Exception {
+        write("init.cbl", "       IDENTIFICATION DIVISION.\n       PROGRAM-ID. INITPROJECT.\n" +
+                "       DATA DIVISION.\n       WORKING-STORAGE SECTION.\n" +
+                "       01 ITEM PIC X.\n       PROCEDURE DIVISION.\n           DISPLAY ITEM.\n           STOP RUN.\n");
+        var result = run();
+        assertEquals(ProjectResult.Status.INCOMPLETE, result.status());
+        assertEquals(ProjectResult.DependencyStatus.RESOLVED, result.dependencyStatus());
     }
 }

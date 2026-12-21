@@ -31,10 +31,14 @@ public record DependencyGraph(List<DependencyNode> nodes, List<DependencyEdge> e
         return List.copyOf(seen);
     }
 
-    /** Copybooks reached from the file declaring this program. */
+    /** Copybooks of this program and every transitively called program. */
     public List<String> relevantCopybooks(String programId) {
+        var programs = new TreeSet<String>(); programs.add(programId);
+        for (var dependency : transitive(programId))
+            if (nodes.stream().anyMatch(n -> n.id().equals(dependency) && n.kind() == DependencyNode.Kind.PROGRAM))
+                programs.add(dependency);
         var declaringFiles = edges.stream().filter(e -> e.type() == DependencyEdge.Type.DECLARES_PROGRAM &&
-                programId.equals(e.targetId())).map(DependencyEdge::sourceId).toList();
+                programs.contains(e.targetId())).map(DependencyEdge::sourceId).distinct().sorted().toList();
         var copyIds = new TreeSet<String>();
         for (var file : declaringFiles) for (var id : transitive(file))
             if (nodes.stream().anyMatch(n -> n.id().equals(id) && n.kind() == DependencyNode.Kind.COPYBOOK)) copyIds.add(id);

@@ -16,6 +16,8 @@ public final class DependencyReport {
         report.put("project", result.project());
         report.put("sourceFormat", result.format().name());
         report.put("status", result.status().name());
+        report.put("dependencyStatus", result.dependencyStatus().name());
+        report.put("migrationReadiness", "UNVERIFIED");
         report.put("coverage", "COPY directives and literal/dynamic CALL sites in parsed programs; no interprocedural data flow, external resource discovery, or migration readiness claim.");
         var sources = report.putArray("sourceFiles"); result.sourceFiles().forEach(sources::add);
         var nodes = report.putArray("nodes");

@@ -11,7 +11,8 @@ cobc -x -std=default -fixed -o /tmp/decobol-init-probe src/test/resources/implic
 timeout 5s /tmp/decobol-init-probe
 ```
 
-The verified stdout bytes are `b'[   ]00Z\n'`. With `-std=ibm` on the same fixture, the alphanumeric field instead contains three NUL bytes. Record compiler version, flags and raw bytes; do not normalize away this difference. P3-01 builds the automated oracle and differential harness before P2-02 Java generation.
+The verified stdout bytes are `b'[   ]00Z\n'`. With `-std=ibm` on the same fixture, the alphanumeric field instead contains three NUL bytes. Record compiler version, flags and raw bytes; do not normalize away this difference.
+The oracle harness is now P2-02 and precedes P2-03 Java generation. P2-01 performed one bounded probe on `ir-supported.cbl`: `cobc -x -std=default -fixed -o /tmp/decobol-ir-supported src/test/resources/ir-supported.cbl` compiled with exit 0; a 5-second limited run exited 0 with exact stdout bytes `b'BEGINABC  0012.30\n'` and empty stderr. This is COBOL reference evidence only; no Java comparison has run.
 
 Test numeric limits, negative values, implied decimals, rounding, truncation, padding, initial values, branch boundaries, loop termination, missing copybooks, unknown statements and repeated AI failures. Add Payment regression only after obtaining actual source and layout. Keep CardDemo integration separate from small deterministic fixtures.
 

@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 import org.decobol.parser.*;
 import org.decobol.project.*;
+import org.decobol.ir.*;
 
 public final class Decobol {
     private Decobol() {}
@@ -18,7 +19,7 @@ public final class Decobol {
     public static int run(String[] args, PrintStream out, PrintStream err, CobolSourceParser parser) {
         if (args.length == 1 && args[0].equals("--help")) { help(out); return 0; }
         if (args.length >= 1 && args[0].equals("dependencies")) return dependencies(args, out, err, parser);
-        if (args.length < 2 || !(args[0].equals("analyze") || args[0].equals("ast"))) { help(err); return 2; }
+        if (args.length < 2 || !(args[0].equals("analyze") || args[0].equals("ast") || args[0].equals("ir"))) { help(err); return 2; }
         Path source;
         try { source = Path.of(args[1]); }
         catch (java.nio.file.InvalidPathException e) { err.println("Invalid input path: " + e.getInput()); return 2; }
@@ -37,7 +38,16 @@ public final class Decobol {
         try {
             ParseResult result;
             String json;
-            if (args[0].equals("ast")) {
+            if (args[0].equals("ir")) {
+                if (!(parser instanceof CobolAstParser adapter)) { err.println("IR extraction unavailable"); return 3; }
+                var request = new ParseRequest(source, format);
+                var ir = new IrLowerer().lower(request, adapter.parseAst(request));
+                json = IrReport.write(ir);
+                if (output == null) out.println(json);
+                else Files.writeString(output, json + System.lineSeparator());
+                return ir.structuralStatus() == IrResult.StructuralStatus.VALID &&
+                        ir.supportStatus() == IrResult.SupportStatus.SUPPORTED_SUBSET ? 0 : 1;
+            } else if (args[0].equals("ast")) {
                 if (!(parser instanceof CobolAstParser adapter)) { err.println("AST extraction unavailable"); return 3; }
                 var ast = adapter.parseAst(new ParseRequest(source, format));
                 result = ast.analysis();
@@ -98,6 +108,7 @@ public final class Decobol {
     private static void help(PrintStream out) {
         out.println("Usage: decobol analyze <input.cbl> [--format FIXED|VARIABLE|TANDEM] [--output report.json]");
         out.println("       decobol ast <input.cbl> [--format FIXED|VARIABLE|TANDEM] [--output ast.json]");
+        out.println("       decobol ir <input.cbl> [--format FIXED|VARIABLE|TANDEM] [--output ir.json]");
         out.println("       decobol dependencies <project-dir> [--format FIXED|VARIABLE|TANDEM] [--copybook-dir dir] [--source-ext .cbl] [--copybook-ext .cpy] [--output dependencies.json]");
         out.println("       decobol --help");
         out.println("Exit codes: 0 parsed, 1 incomplete, 2 invalid arguments, 3 internal or output failure.");

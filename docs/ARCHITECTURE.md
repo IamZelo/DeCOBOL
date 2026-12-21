@@ -13,6 +13,10 @@ Later control flow and data flow passes must be built before translations that d
 
 IR should represent typed expressions, operations, storage references, control flow, external calls and source spans. Distinguish syntax AST from semantic IR. Build CFG and call/dependency graphs when needed. Preserve PERFORM ranges and fall-through; do not blindly map every paragraph to an independent method. Use explicit control flow or a state machine when structured lowering is not safe.
 
+P2-01 implements `org.decobol.ir` as immutable records and sealed type, expression, initialization and operation families. One `parseAst` result supplies program-owned symbols and AST nodes; lowering never reparses source. Shared declarations carry PIC/VALUE/USAGE metadata and symbol IDs. Operations hold only operand expressions and references, plus an AST origin; an unsupported IF retains its subtree by AST ID and is not flattened into unconditional steps. The current executable subset is ordinary DISPLAY and plain STOP RUN. A structural validator checks identities, owners, parent hierarchy, references, types and provenance independently of semantic support. The IR report labels behavioral verification `NOT_RUN` until P2-02 provides a differential harness. `SUPPORTED_SUBSET` means representable within P2-01 only.
+
+Project dependency reports now separate resolved dependency facts from overall analysis status and report migration readiness as unverified. `relevantCopybooks(program)` includes copybooks of transitively called programs. A resolved CALL can still leave migration semantics incomplete.
+
 Rule registry maps supported IR operations to Java AST via JavaParser. A Java compatibility runtime handles fixed-width storage, numeric semantics, record layout and later file/transaction adapters. Do not confuse JavaParser syntax validity with semantic equivalence.
 
 Optional AI service receives a bounded unresolved IR fragment, verified symbols, source, runtime API contracts and diagnostics. It returns a structured candidate, never an unrestricted repository rewrite. Validate candidate against the same pipeline; unsupported remains unresolved if verification fails.

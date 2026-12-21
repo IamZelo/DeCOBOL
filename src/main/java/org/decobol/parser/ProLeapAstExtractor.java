@@ -103,7 +103,23 @@ final class ProLeapAstExtractor {
             if (call.callGivingPhrase() != null) callAttrs.put("givingText", call.callGivingPhrase().getText());
             attrs = callAttrs;
         }
+        if (ctx instanceof Cobol85Parser.DisplayStatementContext display) {
+            var displayAttrs = new java.util.LinkedHashMap<String, String>();
+            if (display.displayAt() != null) displayAttrs.put("at", display.displayAt().getText());
+            if (display.displayUpon() != null) displayAttrs.put("upon", display.displayUpon().getText());
+            if (display.displayWith() != null) displayAttrs.put("with", display.displayWith().getText());
+            attrs = displayAttrs;
+            if (!displayAttrs.isEmpty()) diagnostics.add(new Diagnostic(Diagnostic.Severity.ERROR,
+                    "AST_DISPLAY_VARIANT_UNVERIFIED", "DISPLAY modifiers or destination are not supported", span(ctx)));
+        }
+        if (ctx instanceof Cobol85Parser.StopStatementContext stop && (stop.RUN() == null || stop.literal() != null)) {
+            attrs = Map.of("variant", ctx.getText());
+            diagnostics.add(new Diagnostic(Diagnostic.Severity.ERROR, "AST_STOP_VARIANT_UNVERIFIED",
+                    "Only plain STOP RUN is supported", span(ctx)));
+        }
         var support = kind == AstNode.Kind.CALL || kind == AstNode.Kind.PERFORM ||
+                (kind == AstNode.Kind.DISPLAY && !attrs.isEmpty()) ||
+                (kind == AstNode.Kind.STOP_RUN && !attrs.isEmpty()) ||
                 (kind == AstNode.Kind.MOVE && ctx instanceof Cobol85Parser.MoveStatementContext m && m.moveToStatement() == null)
                 ? AstNode.Support.UNSUPPORTED_VARIANT : AstNode.Support.EXTRACTED;
         return List.of(new AstNode("node-" + id, kind, span(ctx), attrs, null,

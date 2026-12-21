@@ -92,22 +92,26 @@ public final class ProLeapParserAdapter implements CobolAstParser {
                     var kind = condition != null ? WorkingStorageSymbol.Kind.CONDITION : group == null ? WorkingStorageSymbol.Kind.OTHER
                             : group.getPictureClause() == null ? WorkingStorageSymbol.Kind.GROUP : WorkingStorageSymbol.Kind.ELEMENTARY;
                     var span = span(path, entry);
-                    if (group != null && group.getPictureClause() != null && pic == null) issue(diagnostics, "CLAUSE_TEXT_UNAVAILABLE", span);
+                    var unsupported = new ArrayList<String>();
+                    if (group != null && group.getPictureClause() != null && pic == null) flag(diagnostics, unsupported, "CLAUSE_TEXT_UNAVAILABLE", span);
                     if ((group != null && group.getValueClause() != null || condition != null && condition.getValueClause() != null) && value == null)
-                        issue(diagnostics, "CLAUSE_TEXT_UNAVAILABLE", span);
-                    if (group != null && group.getUsageClause() != null && usage == null) issue(diagnostics, "CLAUSE_TEXT_UNAVAILABLE", span);
+                        flag(diagnostics, unsupported, "CLAUSE_TEXT_UNAVAILABLE", span);
+                    if (group != null && group.getUsageClause() != null && usage == null) flag(diagnostics, unsupported, "CLAUSE_TEXT_UNAVAILABLE", span);
                     var picture = group == null || group.getPictureClause() == null ? null
                             : picture(group.getPictureClause().getPictureString());
-                    if (group != null && group.getRedefinesClause() != null) issue(diagnostics, "REDEFINES_UNSUPPORTED", span);
-                    if (group != null && !group.getOccursClauses().isEmpty()) issue(diagnostics, "OCCURS_UNSUPPORTED", span);
+                    if (group != null && group.getRedefinesClause() != null) flag(diagnostics, unsupported, "REDEFINES_UNSUPPORTED", span);
+                    if (group != null && !group.getOccursClauses().isEmpty()) flag(diagnostics, unsupported, "OCCURS_UNSUPPORTED", span);
                     if (usage != null && !usage.toUpperCase().replaceAll("\\s+", "").matches("USAGE(IS)?DISPLAY"))
-                        issue(diagnostics, "USAGE_UNSUPPORTED", span);
-                    if (pic != null && picture == null) issue(diagnostics, "PICTURE_UNSUPPORTED", span);
+                        flag(diagnostics, unsupported, "USAGE_UNSUPPORTED", span);
+                    if (pic != null && picture == null) flag(diagnostics, unsupported, "PICTURE_UNSUPPORTED", span);
                     if (kind == WorkingStorageSymbol.Kind.OTHER || entry.getLevelNumber() == null ||
                             (entry.getLevelNumber() != 77 && entry.getLevelNumber() != 88 &&
-                             (entry.getLevelNumber() < 1 || entry.getLevelNumber() > 49))) issue(diagnostics, "LEVEL_UNSUPPORTED", span);
+                             (entry.getLevelNumber() < 1 || entry.getLevelNumber() > 49))) flag(diagnostics, unsupported, "LEVEL_UNSUPPORTED", span);
                     var symbol = new WorkingStorageSymbol(name, entry.getLevelNumber() == null ? -1 : entry.getLevelNumber(),
-                            symbols.size(), identity, parentId, kind, pic, picture, value, usage, span);
+                            symbols.size(), identity, parentId, kind, pic, picture, value, usage, span,
+                            group != null && group.getValueClause() != null ? literalValue(group.getValueClause().getCtx())
+                                    : condition != null && condition.getValueClause() != null
+                                            ? literalValue(condition.getValueClause().getCtx()) : null, unsupported);
                     symbols.add(symbol);
                     symbolsByToken.put(entry.getCtx().getStart().getTokenIndex(), symbol);
                 }
@@ -151,6 +155,10 @@ public final class ProLeapParserAdapter implements CobolAstParser {
     private static void issue(List<Diagnostic> diagnostics, String code, SourceSpan span) {
         diagnostics.add(new Diagnostic(Diagnostic.Severity.ERROR, code, code.replace('_', ' '), span));
     }
+    private static void flag(List<Diagnostic> diagnostics, List<String> unsupported, String code, SourceSpan span) {
+        issue(diagnostics, code, span);
+        if (!unsupported.contains(code)) unsupported.add(code);
+    }
 
     /** Token indexes refer to ProLeap's preprocessed input, never to verified original-source text. */
     private static String clauseText(ParserRuleContext ctx) {
@@ -159,6 +167,26 @@ public final class ProLeapParserAdapter implements CobolAstParser {
                 start.getInputStream() != stop.getInputStream() || start.getStartIndex() < 0 ||
                 stop.getStopIndex() < start.getStartIndex()) return null;
         return start.getInputStream().getText(Interval.of(start.getStartIndex(), stop.getStopIndex()));
+    }
+
+    private static WorkingStorageSymbol.ValueLiteral literalValue(ParserRuleContext ctx) {
+        if (!(ctx instanceof Cobol85Parser.DataValueClauseContext clause) || clause.dataValueInterval().size() != 1) return null;
+        var interval = clause.dataValueInterval(0);
+        if (interval.dataValueIntervalTo() != null || interval.dataValueIntervalFrom() == null) return null;
+        var literal = interval.dataValueIntervalFrom().literal();
+        if (literal == null) return null;
+        if (literal.numericLiteral() != null) {
+            String lexeme = literal.numericLiteral().getText();
+            return new WorkingStorageSymbol.ValueLiteral(WorkingStorageSymbol.ValueLiteral.Category.NUMERIC, lexeme, lexeme);
+        }
+        if (literal.NONNUMERICLITERAL() == null) return null;
+        String lexeme = literal.NONNUMERICLITERAL().getText();
+        if (lexeme.length() < 2 || !(lexeme.charAt(0) == '\'' || lexeme.charAt(0) == '"') ||
+                lexeme.charAt(0) != lexeme.charAt(lexeme.length() - 1)) return null;
+        char quote = lexeme.charAt(0);
+        String inside = lexeme.substring(1, lexeme.length() - 1);
+        String value = inside.replace("" + quote + quote, "" + quote);
+        return new WorkingStorageSymbol.ValueLiteral(WorkingStorageSymbol.ValueLiteral.Category.ALPHANUMERIC, lexeme, value);
     }
 
     /** Proven only for a first executable DISPLAY; later reads need control/data flow analysis. */

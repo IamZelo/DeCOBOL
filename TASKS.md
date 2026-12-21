@@ -43,12 +43,21 @@
 - [x] Select GnuCOBOL 3.2 `-std=default -fixed` as the first verification profile. Compile and run an isolated fixture: no-VALUE PIC X(3) yielded three spaces and no-VALUE PIC 9(2) yielded 00; `-std=ibm` yielded NUL bytes for the X field. Add an error diagnostic for a first executable DISPLAY that reads a simple no-VALUE item. This is bounded detection, not full data flow.
 - [x] Run complete regression suite and installed CLI; record the dialect rule and unsupported scope.
 
-## Next tasks (not current scope)
-- [ ] P2-01: typed intermediate representation with source provenance and tests.
-- [ ] P3-01: build the GnuCOBOL oracle/differential harness **before Java generation**. Pin compiler version and flags, run isolated fixtures with time/resource limits, capture exact stdout, stderr, exit status and relevant files. Extend read-before-write analysis beyond the first DISPLAY before translating any such reference.
-- [ ] P2-02: implement DISPLAY and minimal data initialization; Java AST generation only after P3-01 supplies an executable oracle for each supported fixture.
-- [ ] P2-03: add MOVE, arithmetic and IF incrementally with verification.
-- [ ] Add control flow and data flow analysis before claiming translations that require them.
-- [ ] Build dependency-aware bounded context for optional local LLMs after verified project dependencies and semantic analysis exist.
+## Completed: P2-01 typed intermediate representation
+- [x] Preflight fixes: transitive called-program copybooks in migration context; distinct dependency resolution and migration-readiness fields; nested CALL ownership and cross-file identities verified.
+- [x] Lower one AST/semantic result into immutable, parser-independent typed declarations, expressions, DISPLAY, STOP RUN and explicit unsupported operations. Preserve provenance and stable references. Add structural validator distinct from semantic support.
+- [x] Record `GNUCOBOL_3_2_DEFAULT_FIXED` as the first IR reference profile; keep no-VALUE initializers absent and diagnose every supported DISPLAY read without a verified explicit initializer. No data-flow or behavioral verification claim.
+- [x] Add `ir` CLI and version 1 IR JSON report. Verify supported and incomplete fixtures, deterministic output, full Gradle suite and installed distribution.
+
+## Revised Phase 2 milestones (next tasks)
+- [ ] P2-02: differential testing infrastructure using GnuCOBOL. This renumbers the former P3-01 oracle harness. Pin compiler/version/flags, sandbox execution, compare exact observable results and extend initialization analysis before any unsupported read is translated.
+- [ ] P2-03: initial deterministic Java generation. This renumbers the former P2-02 DISPLAY generation task. Include minimal runtime semantics required by the first generated fixture; do not wait for P2-04 where correctness requires them.
+- [ ] P2-04: COBOL compatibility runtime expansion.
+- [ ] P2-05: data movement and arithmetic. This expands the former P2-03 MOVE/arithmetic work.
+- [ ] P2-06: control flow analysis and translation. This separates the former P2-03 IF work and broader flow requirements.
+- [ ] P2-07: data flow analysis. Implement required portions before translations that depend on them; P2-02 includes the initialization checks needed for its first fixtures.
+- [ ] P2-08: multi-program migration.
+- [ ] P2-09: Phase 2 evaluation and coverage review.
+- [ ] Before LLM integration: semantic task partitioning; dependency-aware context assembly; context deduplication/compression; model-specific token budgets; controlled retrieval tools; context efficiency and migration-accuracy benchmarks.
 
 Each task requires tests, actual command results, limitations and an updated backlog. Never mark a task complete merely because code was generated.
