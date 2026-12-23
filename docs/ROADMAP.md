@@ -15,4 +15,8 @@ Before any LLM integration, add semantic task partitioning, dependency-aware con
 No phase implies full COBOL dialect support. Do not start a later phase merely because scaffolding exists.
 # P2-02 status
 
-Differential verification for trusted fixed-format local fixtures is implemented before Java generation. The engine compares exact stdout, stderr and exit codes, and keeps compilation, timeout, toolchain and output-limit failures separate. P2-03 remains the next development milestone; generated Java must later be explicitly linked to its IR and verification cases.
+Differential verification for trusted fixed-format local fixtures was implemented before Java generation. The engine compares exact stdout, stderr and exit codes, and keeps compilation, timeout, toolchain and output-limit failures separate. P2-03 links generated artifact hashes to their verification cases.
+
+## P2-03 status
+
+The initial deterministic generator is complete for one fixed-format DISPLAY/STOP RUN program with supported explicit VALUE clauses. Generated sources include a minimal independently compilable runtime source, and optional verification links exact artifact hashes to a GnuCOBOL comparison. P2-04 is the next task for broader compatibility runtime contracts; this milestone does not add MOVE, arithmetic, flow, or group layout operations.

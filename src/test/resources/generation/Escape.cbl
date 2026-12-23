@@ -1,0 +1,5 @@
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. ESCAPES.
+       PROCEDURE DIVISION.
+           DISPLAY 'A"B' 'C\D' 'E''F'.
+           STOP RUN.

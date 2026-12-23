@@ -1,0 +1,5 @@
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. IREXPR.
+       PROCEDURE DIVISION.
+           DISPLAY SPACE.
+           STOP RUN.

@@ -14,6 +14,7 @@ class ProcessRunnerTest {
                 case "echo" -> { System.out.write(System.in.readAllBytes()); System.err.write(new byte[]{(byte)255, 0}); }
                 case "large" -> { byte[] bytes = new byte[200_000]; System.out.write(bytes); System.err.write(bytes); }
                 case "hang" -> { while (true) Thread.onSpinWait(); }
+                case "ignoreStdin" -> { while (true) Thread.onSpinWait(); }
             }
         }
     }
@@ -39,5 +40,11 @@ class ProcessRunnerTest {
         assertNotNull(missing.failure()); assertNull(missing.exitCode());
         var timed = run("hang", new byte[0], 128, Duration.ofMillis(300));
         assertTrue(timed.timedOut()); assertNull(timed.cleanupFailure());
+    }
+    @Test void largeUnconsumedStdinCannotBlockTimeout() {
+        var input = new byte[8_000_000];
+        var result = run("ignoreStdin", input, 128, Duration.ofMillis(300));
+        assertTrue(result.timedOut());
+        assertNull(result.cleanupFailure());
     }
 }

@@ -6,6 +6,23 @@ Run `./gradlew test installDist --no-daemon --offline` for unit, process and exi
 
 The local probe used `cobc (GnuCOBOL) 3.2.0`, `javac 21.0.13.1`, and `openjdk 21.0.13.1`. The `Storage.cbl` compile flags were `-x -std=default -fixed`; compilation succeeded with an overlength VALUE warning. Exact stdout hex was `5b41424320205d5b20582059205d5b2020205d5b4c4f4e5d0a2b3031322e33307c2d3031322e33307c3031322e33307c3030302e30300a303031322e33300a`, stderr empty, exit 0. This corresponds to `[ABC  ][ X Y ][   ][LON]`, followed by `+012.30|-012.30|012.30|000.00`, then literal `0012.30`, each line terminated by LF. These bytes come from executing GnuCOBOL, not BigDecimal formatting assumptions. The `ir-supported.cbl` oracle produced `BEGINABC  0012.30\n` (hex `424547494e4142432020303031322e33300a`). Overlength initialization is a compiler warning and probe only; it does not expand the supported IR subset.
 
+## P2-03 generation and independent execution
+
+Generated `Hello.cbl`, `ir-supported.cbl`, `generation/Values.cbl` and `generation/Escape.cbl` fixtures were compiled and compared through the P2-02 verifier using GnuCOBOL 3.2.0 `-x -std=default -fixed`, javac 21 `--release 21 -encoding UTF-8`, and Java 21; all matched exact stdout, empty stderr and exit 0. `Values.cbl` output bytes decode as `[ABC  ][ X Y ][XYZ]\n+012.30|-012.30|012.30|000.00|000\n0012.30\n+0012.30|-0012.30\n`. `Escape.cbl` validates double quotes, backslashes and COBOL doubled single quotes. The overlength and decimal-overflow fixtures remain unsupported even though the IR can represent their literals.
+
+For an independent check, generated `ir-supported.cbl` artifacts were copied to `/tmp/decobol-p2-03-clean-final` and run with no DeCOBOL engine classpath:
+
+```sh
+javac --release 21 -encoding UTF-8 -d /tmp/decobol-p2-03-clean-final/classes /tmp/decobol-p2-03-clean-final/Cobol_Irsimple.java /tmp/decobol-p2-03-clean-final/org/decobol/runtime/CobolDisplayRuntime.java
+java -XX:-UsePerfData -cp /tmp/decobol-p2-03-clean-final/classes Cobol_Irsimple
+cobc -x -std=default -fixed src/test/resources/ir-supported.cbl -o /tmp/decobol-p2-03-oracle
+/tmp/decobol-p2-03-oracle
+```
+
+All four commands exited 0. Both programs produced hex `42 45 47 49 4e 41 42 43 20 20 30 30 31 32 2e 33 30 0a`; `cmp` on redirected stdout files exited 0. The generation integration test also copies artifacts into a clean temporary directory, compiles with only those two source files, executes them, and compares exact bytes with GnuCOBOL.
+
+Final P2-03 checks: `./gradlew test installDist --no-daemon --offline` passed 74 standard tests; `./gradlew toolchainIntegrationTest --no-daemon --offline` passed 9 toolchain tests. Installed `generate` returned exit 0 with `GENERATED`/`MATCH` for `ir-supported.cbl` and `Values.cbl`, and exit 1 with `UNSUPPORTED`/`NOT_RUN` for `ast-flow.cbl` and an overlength initializer. Two independent installed generations of `ir-supported.cbl` produced identical Java and runtime source files; main source SHA-256 was `90f96d501c1e5e6cbe43fe83fab021a3b4c2a96c1c72da61099c33c9b9583a18`. Installed `analyze`, `ast`, `ir`, `dependencies` and `verify` commands all returned exit 0 on their supported fixtures.
+
 
 Use unit tests for preprocessing, parsing, symbol resolution, PIC mapping, IR and lowering. Add golden IR/Java snapshots where useful, but do not equate snapshots with behavioural correctness. Use JUnit and later jqwik for boundary/property tests.
 

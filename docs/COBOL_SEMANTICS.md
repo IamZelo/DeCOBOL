@@ -4,6 +4,10 @@
 
 With GnuCOBOL 3.2.0 `-x -std=default -fixed`, a PIC X(5) initialized from `ABC` displayed two trailing spaces, a PIC X(5) initialized from ` X Y ` kept both edge spaces, and `VALUE SPACES` displayed three spaces. An overlength `LONG` into PIC X(3) displayed `LON` and produced a compile warning. PIC S9(3)V99 displayed `+012.30` for positive and `-012.30` for negative values; unsigned PIC 9(3)V99 displayed `012.30`, and numeric zero displayed `000.00`. The literal `0012.30` displayed exactly those bytes. The exact combined output is recorded in `docs/TESTING.md`. These observations are limited to this compiler profile and these fixtures; they are not Java formatting rules or proof of other dialects.
 
+## P2-03 executable contract
+
+The initial generated runtime accepts printable ASCII only. It pads explicit PIC X values on the right to declared width without trimming; overlength values are rejected. Fitting DISPLAY decimals use declared precision and scale, leading zero padding, a decimal point when scale is positive, and `+` or `-` for signed fields. Signed and unsigned zero format as observed in the fixed-format profile. Numeric DISPLAY literals use validated original lexemes, including `0012.30`, `+0012.30` and `-0012.30`. Ordinary DISPLAY concatenates operands without inserted separators and appends one LF. Plain STOP RUN returns normally from Java main. These operations do not model physical bytes, group layout, MOVE, arithmetic or dialect-general behavior.
+
 
 - PIC 9, S9, V, X, USAGE, sign, scale, storage width and dialect must be represented separately. Use BigDecimal for exact decimal arithmetic, not float/double. Integer types only when range and semantics justify them.
 - Each operand retains its own scale; apply destination scale at assignment, not prematurely during COMPUTE. Truncation, overflow, ON SIZE ERROR and ROUNDED must follow the selected dialect and statement. HALF_UP is not a universal default; use it only where verified appropriate.

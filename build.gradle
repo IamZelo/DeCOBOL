@@ -25,6 +25,13 @@ application {
     applicationDefaultJvmArgs = ['-XX:-UsePerfData']
 }
 
+processResources {
+    from('src/main/java/org/decobol/runtime') {
+        include '*.java'
+        into 'decobol-runtime'
+    }
+}
+
 test {
     useJUnitPlatform()
     useJUnitPlatform { excludeTags 'toolchain' }

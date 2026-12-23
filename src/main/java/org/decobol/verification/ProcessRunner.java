@@ -31,7 +31,8 @@ public final class ProcessRunner {
             return new Result(command, new byte[0], new byte[0], null, elapsed(start), false, false, false,
                     ex.getClass().getSimpleName() + ": " + ex.getMessage(), null);
         }
-        try (var workers = Executors.newVirtualThreadPerTaskExecutor()) {
+        var workers = Executors.newVirtualThreadPerTaskExecutor();
+        try {
             Future<Capture> out = workers.submit(() -> capture(process.getInputStream(), outputLimit));
             Future<Capture> err = workers.submit(() -> capture(process.getErrorStream(), outputLimit));
             Future<?> input = workers.submit(() -> {
@@ -42,25 +43,29 @@ public final class ProcessRunner {
             String cleanup = null;
             try {
                 if (!process.waitFor(timeout.toMillis(), TimeUnit.MILLISECONDS)) {
-                    timedOut = true; cleanup = terminate(process);
+                    timedOut = true; cleanup = terminate(process); input.cancel(true);
                 }
             } catch (InterruptedException ex) {
                 cleanup = terminate(process);
+                input.cancel(true);
                 Thread.currentThread().interrupt();
                 return new Result(command, new byte[0], new byte[0], null, elapsed(start), false, false, false,
                         "Interrupted", cleanup);
             }
             try {
-                input.get(2, TimeUnit.SECONDS);
+                if (!timedOut) input.get(2, TimeUnit.SECONDS);
                 Capture stdout = out.get(2, TimeUnit.SECONDS), stderr = err.get(2, TimeUnit.SECONDS);
                 return new Result(command, stdout.bytes(), stderr.bytes(), process.exitValue(), elapsed(start),
                         timedOut, stdout.truncated(), stderr.truncated(), null, cleanup);
             } catch (Exception ex) {
                 cleanup = merge(cleanup, terminate(process));
+                input.cancel(true);
                 if (ex instanceof InterruptedException) Thread.currentThread().interrupt();
                 return new Result(command, new byte[0], new byte[0], process.isAlive() ? null : process.exitValue(),
                         elapsed(start), timedOut, false, false, ex.getClass().getSimpleName() + ": " + ex.getMessage(), cleanup);
             }
+        } finally {
+            workers.shutdownNow();
         }
     }
     private record Capture(byte[] bytes, boolean truncated) {}

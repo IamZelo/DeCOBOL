@@ -10,6 +10,7 @@ import org.decobol.parser.*;
 import org.decobol.project.*;
 import org.decobol.ir.*;
 import org.decobol.verification.*;
+import org.decobol.generation.*;
 import java.time.Duration;
 
 public final class Decobol {
@@ -21,6 +22,7 @@ public final class Decobol {
 
     public static int run(String[] args, PrintStream out, PrintStream err, CobolSourceParser parser) {
         if (args.length == 1 && args[0].equals("--help")) { help(out); return 0; }
+        if (args.length >= 1 && args[0].equals("generate")) return generate(args, out, err, parser);
         if (args.length >= 1 && args[0].equals("verify")) return verify(args, out, err);
         if (args.length >= 1 && args[0].equals("dependencies")) return dependencies(args, out, err, parser);
         if (args.length < 2 || !(args[0].equals("analyze") || args[0].equals("ast") || args[0].equals("ir"))) { help(err); return 2; }
@@ -67,6 +69,38 @@ public final class Decobol {
             err.println("Analysis failed: " + e.getMessage());
             return 3;
         }
+    }
+
+    private static int generate(String[] args, PrintStream out, PrintStream err, CobolSourceParser parser) {
+        if (args.length < 2) { help(err); return 2; }
+        if (!(parser instanceof CobolAstParser adapter)) { err.println("Generation AST extraction unavailable"); return 3; }
+        try {
+            Path source = Path.of(args[1]), outputDir = null, report = null;
+            SourceFormat format = SourceFormat.FIXED; boolean verify = false;
+            for (int i = 2; i < args.length; i++) {
+                String flag = args[i];
+                if (flag.equals("--verify")) { verify = true; continue; }
+                if (++i == args.length) { err.println("Missing value for " + flag); return 2; }
+                String value = args[i];
+                switch (flag) {
+                    case "--format" -> format = SourceFormat.valueOf(value);
+                    case "--output-dir" -> outputDir = Path.of(value);
+                    case "--report" -> report = Path.of(value);
+                    default -> { err.println("Invalid argument: " + flag); return 2; }
+                }
+            }
+            if (outputDir == null) { err.println("--output-dir is required"); return 2; }
+            var result = new GenerationService(adapter).generate(source, format, outputDir, verify);
+            String json = GenerationReport.write(result, outputDir);
+            if (report == null) out.println(json); else Files.writeString(report, json + System.lineSeparator());
+            if (result.status() == GenerationResult.Status.INFRASTRUCTURE_ERROR ||
+                    result.verification() != null && (result.verification().status() == VerificationEngine.Status.TOOLCHAIN_UNAVAILABLE ||
+                            result.verification().status() == VerificationEngine.Status.INFRASTRUCTURE_ERROR)) return 3;
+            if (result.status() != GenerationResult.Status.GENERATED ||
+                    verify && result.verification().status() != VerificationEngine.Status.MATCH) return 1;
+            return 0;
+        } catch (IllegalArgumentException ex) { err.println("Invalid generation argument: " + ex.getMessage()); return 2; }
+        catch (Exception ex) { err.println("Generation failed: " + ex.getMessage()); return 3; }
     }
 
     private static int verify(String[] args, PrintStream out, PrintStream err) {
@@ -164,6 +198,7 @@ public final class Decobol {
         out.println("Usage: decobol analyze <input.cbl> [--format FIXED|VARIABLE|TANDEM] [--output report.json]");
         out.println("       decobol ast <input.cbl> [--format FIXED|VARIABLE|TANDEM] [--output ast.json]");
         out.println("       decobol ir <input.cbl> [--format FIXED|VARIABLE|TANDEM] [--output ir.json]");
+        out.println("       decobol generate <input.cbl> --output-dir <dir> [--format FIXED] [--verify] [--report generation.json]");
         out.println("       decobol dependencies <project-dir> [--format FIXED|VARIABLE|TANDEM] [--copybook-dir dir] [--source-ext .cbl] [--copybook-ext .cpy] [--output dependencies.json]");
         out.println("       decobol verify <input.cbl> --java <source.java> [--java <source.java>] --main-class <name> [--format FIXED] [--reference-profile GNUCOBOL_3_2_DEFAULT_FIXED] [--stdin-file path] [--arg value] [--copybook-dir dir] [--cobc path] [--javac path] [--java-executable path] [--compile-timeout-seconds n] [--timeout-seconds n] [--output-limit-bytes n] [--retain-artifacts] [--output report.json]");
         out.println("       decobol --help");

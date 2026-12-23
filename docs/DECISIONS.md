@@ -74,3 +74,12 @@ Initial scope assumes standalone programs, not CICS/DB2 equivalence. No dependen
 - Compare stdout and stderr as raw bytes plus process exit codes. A shared nonzero exit is `MATCHING_FAILURE`, not normal `MATCH`. Compilation and process failures, timeout and truncation have their own statuses.
 - Run only trusted local fixtures. Per-runtime temporary directories, a minimal environment, output bounds and process termination reduce accidental interference; they do not sandbox untrusted code. Filesystem side effects, external services and mainframe facilities remain outside observation.
 - Existing program-local symbol IDs are scoped by program identity, and IR program IDs include source identity. Duplicate PROGRAM-ID declarations receive distinct scoped identities and a diagnostic; the new regression checks declaration ownership. Literal value and lexeme remain distinct from declared storage type and width. No IR schema change is needed.
+
+## P2-03 generation decisions (2026-12-21)
+
+- Use a small structured Java emitter for the current declaration, DISPLAY and STOP RUN forms. JavaParser would add a production dependency and offline resolution cost without improving this bounded emitter; reconsider it when Java syntax grows.
+- Gate generation separately from IR structural validity and supported-subset labels. Reject absent or unsupported initializers, non-DISPLAY usage, overlength text, non-ASCII text, numeric scale reduction, overflow, negative unsigned values, unsupported operations and ambiguous program ownership. A valid IR may still be ineligible for executable Java.
+- Bundle the same minimal runtime Java source in the installed distribution via Gradle resources and copy it beside generated source. Generated programs compile without a DeCOBOL or ProLeap classpath.
+- Assign names by qualified symbol identity in declaration order; collisions receive numeric suffixes. Groups have no Java storage field and are mapped as metadata with a null Java identifier. Generated source mappings retain AST IDs and preprocessed, unverified COBOL spans.
+- `GENERATION` report schema version 1 records source, IR and artifact hashes, mappings, diagnostics and optional verification. A generation success alone is not a verification success. Modified artifacts require a new verification run; IR reports remain `NOT_RUN`.
+- The P2-02 stdin writer now uses bounded executor shutdown on timeout so a child ignoring a large input cannot block timeout completion. No other verification schema changed.

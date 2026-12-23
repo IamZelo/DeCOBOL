@@ -49,3 +49,19 @@ build/install/decobol/bin/decobol verify src/test/resources/verification/Hello.c
 Options include repeatable `--java`, `--copybook-dir`, and `--arg`, plus `--stdin-file`, `--cobc`, `--javac`, `--java-executable`, `--compile-timeout-seconds`, `--timeout-seconds`, `--output-limit-bytes`, `--case-id`, `--reference-profile`, and `--retain-artifacts`. `--format FIXED` and profile `GNUCOBOL_3_2_DEFAULT_FIXED` are the only executable choices. Output defaults to JSON on stdout, with no progress text there. Exit codes: `0` normal matching execution, `1` mismatch or unsuccessful verification, `2` invalid arguments, `3` unavailable toolchain or infrastructure failure. The `toolchainIntegrationTest` task fails if GnuCOBOL 3.2.0 or Java 21 is unavailable.
 
 The reference profile is `GNUCOBOL_3_2_DEFAULT_FIXED`, using `cobc -x -std=default -fixed`; the harness checks the installed version before compiling. `javac --release 21 -encoding UTF-8` compiles candidates. Reports preserve raw stdout and stderr as Base64, exit codes, tool versions, compiler arguments, source hashes, mismatch offsets and escaped previews. `semanticResult` omits timing and temporary paths for deterministic comparison. A match applies only to the supplied sources, input, toolchain, and policy. The harness is for trusted local fixtures: temporary directories, ProcessBuilder and timeouts are not a security sandbox.
+
+## P2-03 deterministic Java generation
+
+`generate` lowers the existing typed IR into one standalone Java main class and a bundled minimal runtime source. Generation supports one fixed-format program with explicit printable ASCII and fitting DISPLAY decimal VALUE clauses, ordinary advancing DISPLAY, and plain STOP RUN. Group declarations organize supported elementary members; group storage operations remain unsupported. Incomplete IR and unsupported runtime conversions produce diagnostics and no executable artifacts.
+
+```sh
+build/install/decobol/bin/decobol generate src/test/resources/ir-supported.cbl \
+  --format FIXED --output-dir /tmp/decobol-generated --verify --report /tmp/decobol-generation.json
+mkdir -p /tmp/decobol-classes
+javac --release 21 -encoding UTF-8 -d /tmp/decobol-classes \
+  /tmp/decobol-generated/Cobol_Irsimple.java \
+  /tmp/decobol-generated/org/decobol/runtime/CobolDisplayRuntime.java
+java -cp /tmp/decobol-classes Cobol_Irsimple
+```
+
+`--verify` is optional; without it, report `verificationStatus` is `NOT_RUN`. The version 1 generation report gives source and IR hashes, artifact hashes and paths, the main class, symbol mappings, source line mappings, diagnostics, and an embedded verification report when run. Repeated generation preserves source bytes. An existing artifact with different content causes `OUTPUT_COLLISION` and is not overwritten. Exit codes: `0` generated (and matched when `--verify` is used), `1` unsupported, collision or unsuccessful verification, `2` invalid arguments, `3` infrastructure failure. Generated programs need only the two emitted Java sources at compile time, not the parser or DeCOBOL engine.
