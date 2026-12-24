@@ -65,7 +65,7 @@ class GenerationIntegrationTest {
         Path generated = output.resolve(result.mainClass() + ".java");
         Files.writeString(generated, Files.readString(generated).replace("HELLO WORLD", "HELLO WORLD!"));
         var request = VerificationRequest.defaults("modified", fixture("verification/Hello.cbl"),
-                List.of(generated, output.resolve("org/decobol/runtime/CobolDisplayRuntime.java")), result.mainClass());
+                result.artifacts().stream().map(a -> output.resolve(a.relativePath())).toList(), result.mainClass());
         var mismatch = new VerificationEngine().verify(request);
         assertEquals(VerificationEngine.Status.MISMATCH, mismatch.status());
         assertNotEquals(result.artifacts().getFirst().sha256(), mismatch.sourceHashes().get(generated.toAbsolutePath().normalize().toString()));

@@ -52,7 +52,7 @@
 ## Revised Phase 2 milestones (next tasks)
 - [x] P2-02: differential testing infrastructure using GnuCOBOL. The trusted-local-fixture harness checks GnuCOBOL 3.2.0 and Java 21, compiles and runs in separate temporary directories, compares exact stdout/stderr/exit, and reports stage failures. Existing conservative initialization diagnostics remain in force; no unsupported read is translated.
 - [x] P2-03: initial deterministic Java generation. Typed-IR eligibility, deterministic names and source emission, a bundled minimal DISPLAY runtime, source mappings, versioned report, CLI and optional differential verification are implemented for one supported fixed-format program. Independent javac/java execution matched GnuCOBOL for the first generated fixture; P2-04 remains separate.
-- [ ] P2-04: COBOL compatibility runtime expansion.
+- [x] P2-04: COBOL compatibility runtime expansion. Add bounded immutable DISPLAY-storage descriptors, separate VALUE and elementary MOVE conversion functions, exact formatting, multi-source runtime packaging and differential probes. Automatic MOVE/arithmetic lowering remains P2-05.
 - [ ] P2-05: data movement and arithmetic. This expands the former P2-03 MOVE/arithmetic work.
 - [ ] P2-06: control flow analysis and translation. This separates the former P2-03 IF work and broader flow requirements.
 - [ ] P2-07: data flow analysis. Implement required portions before translations that depend on them; P2-02 includes the initialization checks needed for its first fixtures.

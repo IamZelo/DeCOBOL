@@ -1,0 +1,16 @@
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. ALPHAMOVE.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01 SRC-EQ PIC X(5) VALUE 'ABCDE'.
+       01 SRC-SHORT PIC X(3) VALUE ' A '.
+       01 DST-EQ PIC X(5).
+       01 DST-WIDE PIC X(6).
+       01 DST-NARROW PIC X(3).
+       PROCEDURE DIVISION.
+           MOVE SRC-EQ TO DST-EQ.
+           MOVE SRC-SHORT TO DST-WIDE.
+           MOVE SRC-EQ TO DST-NARROW.
+           DISPLAY '[' DST-EQ '][' DST-WIDE ']['
+               DST-NARROW ']'.
+           STOP RUN.

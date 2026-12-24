@@ -19,4 +19,10 @@ Differential verification for trusted fixed-format local fixtures was implemente
 
 ## P2-03 status
 
-The initial deterministic generator is complete for one fixed-format DISPLAY/STOP RUN program with supported explicit VALUE clauses. Generated sources include a minimal independently compilable runtime source, and optional verification links exact artifact hashes to a GnuCOBOL comparison. P2-04 is the next task for broader compatibility runtime contracts; this milestone does not add MOVE, arithmetic, flow, or group layout operations.
+The initial deterministic generator is complete for one fixed-format DISPLAY/STOP RUN program with supported explicit VALUE clauses. Generated artifacts include independently compilable runtime sources, and optional verification links exact artifact hashes to a GnuCOBOL comparison. Automatic MOVE, arithmetic, flow and group layout operations remain outside this milestone.
+
+## P2-04 status and future optimization
+
+The compatibility runtime now has bounded elementary descriptors and independently verified alphanumeric and numeric MOVE conversion functions. P2-05 can use those functions after adding typed MOVE semantics and eligibility rules. Arithmetic result storage, size error, ROUNDED and cross-category movement remain unresolved.
+
+A future **verified Java optimization and modernization** milestone follows broader deterministic coverage and differential evidence. Potential compatibility, optimized and modernized modes may constant-fold initialization and formatting, propagate known values, specialize conversions, remove dead declarations and unused runtime sources, and replace runtime calls with equivalent native Java. Each replacement needs proven semantic preconditions and differential re-verification. P2-04 implements none of these modes.

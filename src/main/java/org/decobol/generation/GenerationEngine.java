@@ -1,20 +1,18 @@
 package org.decobol.generation;
 
 import java.io.IOException;
-import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
 import org.decobol.ir.*;
-import org.decobol.parser.Diagnostic;
 
 /** Deterministic typed-IR lowering into a small structured Java source artifact set. */
 public final class GenerationEngine {
     public GenerationResult generate(IrResult ir, byte[] cobolBytes) {
         String sourceHash = sha256(cobolBytes);
-        String irHash = sha256(ir.toString().getBytes(StandardCharsets.UTF_8));
+        String irHash = IrFingerprint.hash(ir);
         var issues = new GenerationEligibility().check(ir);
         if (!issues.isEmpty()) return new GenerationResult(GenerationResult.Status.UNSUPPORTED, ir.source(), sourceHash,
                 irHash, ir.referenceProfile(), null, List.of(), List.of(), List.of(), issues, null);
@@ -57,15 +55,18 @@ public final class GenerationEngine {
             if (operation instanceof IrOperation.StopRun) break;
         }
         source.line("    }"); source.line("}");
-        String runtime;
-        try (var stream = getClass().getResourceAsStream("/decobol-runtime/CobolDisplayRuntime.java")) {
-            if (stream == null) throw new IllegalStateException("Bundled runtime source is unavailable");
-            runtime = new String(stream.readAllBytes(), StandardCharsets.UTF_8);
-        } catch (IOException ex) { throw new IllegalStateException("Unable to read bundled runtime source", ex); }
-        var artifacts = List.of(artifact(file, "GENERATED_MAIN", source.toString()),
-                artifact("org/decobol/runtime/CobolDisplayRuntime.java", "RUNTIME_SOURCE", runtime));
+        var artifacts = new ArrayList<GenerationResult.Artifact>();
+        artifacts.add(artifact(file, "GENERATED_MAIN", source.toString()));
+        for (String runtimeFile : List.of("CobolDisplayRuntime.java", "CobolStorageRuntime.java"))
+            artifacts.add(artifact("org/decobol/runtime/" + runtimeFile, "RUNTIME_SOURCE", runtimeSource(runtimeFile)));
         return new GenerationResult(GenerationResult.Status.GENERATED, ir.source(), sourceHash, irHash,
                 ir.referenceProfile(), className, artifacts, symbols, mappings, List.of(), null);
+    }
+    private String runtimeSource(String name) {
+        try (var stream = getClass().getResourceAsStream("/decobol-runtime/" + name)) {
+            if (stream == null) throw new IllegalStateException("Bundled runtime source is unavailable: " + name);
+            return new String(stream.readAllBytes(), StandardCharsets.UTF_8);
+        } catch (IOException ex) { throw new IllegalStateException("Unable to read bundled runtime source: " + name, ex); }
     }
     private static String operand(IrExpression expression, IrResult ir, JavaNames names) {
         if (expression instanceof IrExpression.TextLiteral text)

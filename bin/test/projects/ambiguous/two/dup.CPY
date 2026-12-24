@@ -1,1 +1,0 @@
-       01 SECOND-FIELD PIC X.

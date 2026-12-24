@@ -60,6 +60,9 @@ class GenerationUnitTest {
         var first = generate("ir-supported.cbl"); var second = generate("ir-supported.cbl");
         assertEquals(GenerationResult.Status.GENERATED, first.status());
         assertEquals(first.artifacts(), second.artifacts()); assertEquals(first.symbols(), second.symbols());
+        assertEquals(List.of("GENERATED_MAIN", "RUNTIME_SOURCE", "RUNTIME_SOURCE"),
+                first.artifacts().stream().map(GenerationResult.Artifact::kind).toList());
+        assertTrue(first.artifacts().stream().anyMatch(a -> a.relativePath().endsWith("CobolStorageRuntime.java")));
         assertEquals(first.sourceMappings(), second.sourceMappings());
         assertEquals(first.irFingerprint(), second.irFingerprint());
         assertEquals(first.cobolSha256(), second.cobolSha256());
@@ -108,6 +111,27 @@ class GenerationUnitTest {
         var nonfixed = new IrResult(base.source(), SourceFormat.VARIABLE, base.referenceProfile(), base.programs(), base.declarations(),
                 base.structuralStatus(), base.supportStatus(), base.diagnostics());
         assertEquals(GenerationResult.Status.UNSUPPORTED, new GenerationEngine().generate(nonfixed, new byte[0]).status());
+    }
+    @Test void oversizedTypesBecomeEligibilityDiagnosticsAndFingerprintTracksIrChanges() throws Exception {
+        var base = ir("ir-supported.cbl");
+        var altered = new ArrayList<>(base.declarations());
+        var text = altered.get(1);
+        altered.set(1, new IrDeclaration(text.id(), text.programId(), text.symbolId(), text.name(), text.level(),
+                text.order(), text.parentSymbolId(), new IrType.Alphanumeric(65_536, null), text.initialization(),
+                text.rawPicture(), text.rawValue(), text.usage(), text.origin(), text.diagnosticCodes()));
+        var oversized = new IrResult(base.source(), base.format(), base.referenceProfile(), base.programs(), altered,
+                base.structuralStatus(), base.supportStatus(), base.diagnostics());
+        assertTrue(new GenerationEligibility().check(oversized).stream()
+                .anyMatch(d -> d.code().equals("GEN_ALPHANUMERIC_CONVERSION_UNSUPPORTED")));
+        assertNotEquals(IrFingerprint.hash(base), IrFingerprint.hash(oversized));
+        var number = altered.get(2);
+        altered.set(2, new IrDeclaration(number.id(), number.programId(), number.symbolId(), number.name(), number.level(),
+                number.order(), number.parentSymbolId(), new IrType.Decimal(39, 2, true, null), number.initialization(),
+                number.rawPicture(), number.rawValue(), number.usage(), number.origin(), number.diagnosticCodes()));
+        var oversizedDecimal = new IrResult(base.source(), base.format(), base.referenceProfile(), base.programs(), altered,
+                base.structuralStatus(), base.supportStatus(), base.diagnostics());
+        assertTrue(new GenerationEligibility().check(oversizedDecimal).stream()
+                .anyMatch(d -> d.code().equals("GEN_DECIMAL_CONVERSION_UNSUPPORTED")));
     }
     @Test void outputCollisionDoesNotOverwriteUnrelatedFile() throws Exception {
         Path output = temp.resolve("generated");

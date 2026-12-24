@@ -60,8 +60,13 @@ build/install/decobol/bin/decobol generate src/test/resources/ir-supported.cbl \
 mkdir -p /tmp/decobol-classes
 javac --release 21 -encoding UTF-8 -d /tmp/decobol-classes \
   /tmp/decobol-generated/Cobol_Irsimple.java \
-  /tmp/decobol-generated/org/decobol/runtime/CobolDisplayRuntime.java
+  /tmp/decobol-generated/org/decobol/runtime/CobolDisplayRuntime.java \
+  /tmp/decobol-generated/org/decobol/runtime/CobolStorageRuntime.java
 java -cp /tmp/decobol-classes Cobol_Irsimple
 ```
 
-`--verify` is optional; without it, report `verificationStatus` is `NOT_RUN`. The version 1 generation report gives source and IR hashes, artifact hashes and paths, the main class, symbol mappings, source line mappings, diagnostics, and an embedded verification report when run. Repeated generation preserves source bytes. An existing artifact with different content causes `OUTPUT_COLLISION` and is not overwritten. Exit codes: `0` generated (and matched when `--verify` is used), `1` unsupported, collision or unsuccessful verification, `2` invalid arguments, `3` infrastructure failure. Generated programs need only the two emitted Java sources at compile time, not the parser or DeCOBOL engine.
+`--verify` is optional; without it, report `verificationStatus` is `NOT_RUN`. The version 1 generation report gives source and IR hashes, artifact hashes and paths, a runtime contract version, the main class, symbol mappings, source line mappings, diagnostics, and an embedded verification report when run. Repeated generation preserves source bytes. An existing artifact with different content causes `OUTPUT_COLLISION` and is not overwritten. Exit codes: `0` generated (and matched when `--verify` is used), `1` unsupported, collision or unsuccessful verification, `2` invalid arguments, `3` infrastructure failure. Generated programs need only the emitted Java sources at compile time, not the parser or DeCOBOL engine.
+
+## P2-04 storage runtime
+
+`CobolStorageRuntime` adds immutable elementary type descriptors and pure, profile-specific initialization, alphanumeric assignment and numeric MOVE conversion functions. These functions are available to manually written Java candidates and future P2-05 lowering; P2-04 does not generate MOVE or arithmetic operations. Descriptors cap printable-ASCII field width at 65,535 and DISPLAY decimal precision at 38. `CobolDisplayRuntime` keeps the P2-03 API and delegates storage formatting to the new component. Generated artifact sets now contain the main class plus both runtime Java sources; compile every artifact listed in the generation report. The runtime contract is `GNUCOBOL_3_2_DEFAULT_FIXED_STORAGE_V1`. See `docs/COBOL_SEMANTICS.md` for supported conversions and limits.

@@ -1,6 +1,0 @@
-       IDENTIFICATION DIVISION.
-       PROGRAM-ID. STOPAFTER.
-       PROCEDURE DIVISION.
-           DISPLAY 'BEFORE'.
-           STOP RUN.
-           DISPLAY 'AFTER'.

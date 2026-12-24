@@ -4,6 +4,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.decobol.verification.VerificationReport;
 import java.nio.file.Path;
+import org.decobol.runtime.CobolStorageRuntime;
 
 public final class GenerationReport {
     private static final ObjectMapper JSON = new ObjectMapper();
@@ -14,6 +15,7 @@ public final class GenerationReport {
         root.put("cobolSource", result.cobolSource()); root.put("cobolSha256", result.cobolSha256());
         root.put("irFingerprintSha256", result.irFingerprint()); root.put("referenceProfile", result.referenceProfile());
         root.put("generationStatus", result.status().name()); root.put("mainClass", result.mainClass());
+        root.put("runtimeContractVersion", CobolStorageRuntime.CONTRACT_VERSION);
         root.put("outputDirectory", outputDirectory.toAbsolutePath().normalize().toString());
         var artifacts = root.putArray("artifacts");
         for (var artifact : result.artifacts()) {
@@ -24,7 +26,7 @@ public final class GenerationReport {
         root.set("symbolMappings", JSON.valueToTree(result.symbols()));
         root.set("sourceMappings", JSON.valueToTree(result.sourceMappings()));
         root.set("runtimeRequirements", JSON.valueToTree(java.util.List.of(
-                "Java 21", "Compile GENERATED_MAIN and RUNTIME_SOURCE artifacts together with javac --release 21")));
+                "Java 21", "Compile every GENERATED_MAIN and RUNTIME_SOURCE artifact together with javac --release 21")));
         root.set("diagnostics", JSON.valueToTree(result.diagnostics()));
         root.put("verificationStatus", result.verification() == null ? "NOT_RUN" : result.verification().status().name());
         root.set("verificationReport", result.verification() == null ? JSON.nullNode()
